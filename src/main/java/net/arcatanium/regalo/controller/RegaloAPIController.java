@@ -77,7 +77,8 @@ public class RegaloAPIController {
     }
 
     @PutMapping(value = "/wishlist/{wishlistId}/update")
-    public ResponseEntity<WishlistEntity> updateWishlist(@RequestBody Wishlist wishlist){
+    public ResponseEntity<WishlistEntity> updateWishlist(@PathVariable String wishlistId, @RequestBody Wishlist wishlist){
+        wishlist.setId(wishlistId);
         Optional<WishlistEntity> wishlistEntityOptional = wishlistService.saveWishlist(wishlist);
 
         if (wishlistEntityOptional.isEmpty()){

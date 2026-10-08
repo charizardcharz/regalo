@@ -7,6 +7,7 @@
 package net.arcatanium.regalo.util;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.UUID;
 
@@ -15,10 +16,13 @@ public class RegaloUtils {
     private RegaloUtils(){}
 
     public static boolean isValidUUID (String uuid){
+        if (StringUtils.isBlank(uuid)) {
+            return false;
+        }
         try {
             UUID.fromString(uuid);
         } catch (IllegalArgumentException ex) {
-            log.error("{} is not a valid uuid", uuid);
+            log.debug("{} is not a valid uuid", uuid);
             return false;
         }
         return true;

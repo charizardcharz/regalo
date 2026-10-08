@@ -9,23 +9,16 @@ package net.arcatanium.regalo.controller;
 import lombok.extern.slf4j.Slf4j;
 import net.arcatanium.regalo.model.Wishlist;
 import net.arcatanium.regalo.model.jpa.WishlistEntity;
-import net.arcatanium.regalo.model.jpa.WishlistItemEntity;
 import net.arcatanium.regalo.service.WishlistService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
-import java.util.Optional;
 
 @Controller
 @Slf4j
 public class RegaloWebController {
-    private static final String WISHLIST_ATTRIBUTE_NAME = "wishlist";
-
-    WishlistService wishlistService;
+    private final WishlistService wishlistService;
 
     @Autowired
     public RegaloWebController(WishlistService wishlistService) {
@@ -33,52 +26,47 @@ public class RegaloWebController {
     }
 
     @GetMapping("/wishlists")
-    public String getAllWishlists (Model model) {
-        List<Wishlist> wishlists = wishlistService.getAllWishlists();
-        model.addAttribute("wishlists", wishlists);
-        return "all-wishlists";
+    public String getAllWishlists () {
+        return "redirect:/";
     }
 
     @GetMapping("/wishlist/display")
-    public String getWishlistsById (@RequestParam(name="id") String wishlistId, Model model) {
-        Optional<Wishlist> wishlistOptional = wishlistService.getWishlistById(wishlistId);
-        wishlistOptional.ifPresent(wishlist -> model.addAttribute(WISHLIST_ATTRIBUTE_NAME, wishlist));
-        return "display-wishlist";
+    public String getWishlistsById (@RequestParam(name="id") String wishlistId) {
+        return "redirect:/wishlist/" + wishlistId;
     }
 
     @GetMapping("/wishlist/edit")
-    public String editWishlistByIdForm(@RequestParam(name="id") String wishlistId, Model model) {
-        Optional<Wishlist> wishlistOptional = wishlistService.getWishlistById(wishlistId);
-        wishlistOptional.ifPresent(wishlist -> model.addAttribute(WISHLIST_ATTRIBUTE_NAME, wishlist));
-        return "edit-wishlist";
+    public String editWishlistByIdForm(@RequestParam(name="id") String wishlistId) {
+        return "redirect:/wishlist/" + wishlistId;
     }
 
     @GetMapping("/wishlist/new")
     public String addNewWishlist() {
         WishlistEntity wishlistEntity = wishlistService.createNewWishlist();
-        return "redirect:display?id=" + wishlistEntity.getWishlistId().toString();
+        return "redirect:/wishlist/" + wishlistEntity.getWishlistId().toString();
     }
 
     @GetMapping("/wishlist/new-item")
-    public String addNewWishlistItem(@RequestParam String wishlistId, @RequestHeader(value = HttpHeaders.REFERER, required = false) final String referrer) {wishlistService.createNewWishlistItem(wishlistId);
-        return "redirect:" + referrer;
+    public String addNewWishlistItem(@RequestParam String wishlistId, @RequestHeader(value = HttpHeaders.REFERER, required = false) final String referrer) {
+        wishlistService.createNewWishlistItem(wishlistId);
+        return "redirect:" + (referrer != null ? referrer : "/wishlist/" + wishlistId);
     }
 
     @GetMapping("/wishlist/delete-item")
     public String deleteWishlistItem (@RequestParam String wishlistId, @RequestParam Integer sequenceNumber, @RequestHeader(value = HttpHeaders.REFERER, required = false) final String referrer) {
         wishlistService.deleteWishlistItemByKey(wishlistId, sequenceNumber);
-        return "redirect:" + referrer;
+        return "redirect:" + (referrer != null ? referrer : "/wishlist/" + wishlistId);
     }
 
     @PostMapping("/wishlist/save")
-    public String editWishlistByIdSubmit(@ModelAttribute Wishlist wishlist, Model model , @RequestHeader(value = HttpHeaders.REFERER, required = false) final String referrer) {
+    public String editWishlistByIdSubmit(@ModelAttribute Wishlist wishlist, @RequestHeader(value = HttpHeaders.REFERER, required = false) final String referrer) {
         wishlistService.saveWishlist(wishlist);
-        return "redirect:" + referrer;
+        return "redirect:" + (referrer != null ? referrer : "/wishlist/" + wishlist.getId());
     }
 
     @GetMapping("/wishlist/delete")
-    public String deleteWishlist (@RequestParam(name="id") String wishlistId, Model model) {
+    public String deleteWishlist (@RequestParam(name="id") String wishlistId) {
         wishlistService.deleteWishlistById(wishlistId);
-        return "redirect:/wishlists";
+        return "redirect:/";
     }
 }

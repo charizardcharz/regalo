@@ -7,8 +7,10 @@ import org.mapstruct.Mapping;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.CollectionUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Mapper(uses = WishlistItemMapper.class, componentModel = "spring")
 public abstract class WishlistMapper {
@@ -26,11 +28,11 @@ public abstract class WishlistMapper {
                 .build();
 
         if (CollectionUtils.isEmpty(wishlist.getWishlistItems())) {
-            wishlistEntity.setWishlistItemEntityList(List.of());
+            wishlistEntity.setWishlistItemEntityList(new ArrayList<>());
         } else {
             wishlistEntity.setWishlistItemEntityList(wishlist.getWishlistItems().stream()
                     .map(wishlistItem -> wishlistItemMapper.modelToEntity(wishlistItem, wishlistEntity))
-                    .toList());
+                    .collect(Collectors.toCollection(ArrayList::new)));
         }
 
         return wishlistEntity;
