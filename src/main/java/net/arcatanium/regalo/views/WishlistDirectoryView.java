@@ -27,7 +27,9 @@ public class WishlistDirectoryView extends VerticalLayout {
         H2 title = new H2("All Wishlists");
 
         Button newWishlistButton = new Button("New Wishlist", e -> {
-            wishlistService.createNewWishlist();
+            var newWishlist = wishlistService.createNewWishlist();
+            e.getSource().getUI().ifPresent(ui ->
+                    ui.navigate(WishlistView.class, newWishlist.getWishlistId().toString()));
         });
 
         Div topSpacer = new Div();

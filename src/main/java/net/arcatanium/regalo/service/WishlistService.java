@@ -15,12 +15,13 @@ import net.arcatanium.regalo.model.jpa.WishlistItemKey;
 import net.arcatanium.regalo.repository.WishlistItemRepository;
 import net.arcatanium.regalo.repository.WishlistRepository;
 import net.arcatanium.regalo.util.RegaloUtils;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.CollectionUtils;
-import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -60,8 +61,9 @@ public class WishlistService {
         }
     }
 
+    @Transactional
     public Optional<WishlistEntity> saveWishlist(Wishlist wishlist) {
-        if (StringUtils.hasLength(wishlist.getId()) && RegaloUtils.isValidUUID(wishlist.getId())) {
+        if (StringUtils.isNotBlank(wishlist.getId()) && RegaloUtils.isValidUUID(wishlist.getId())) {
             if(!wishlistRepository.existsById(UUID.fromString(wishlist.getId()))) {
                 log.warn("Wishlist with ID {} does not yet exist. Generating new ID.", wishlist.getId());
                 wishlist.setId(null);
@@ -79,6 +81,7 @@ public class WishlistService {
      * @param id Wishlist UUID as String
      * @return true if wishlist existed, false if wishlist did not exist
      */
+    @Transactional
     public boolean deleteWishlistById(String id) {
         UUID wishlistId = RegaloUtils.isValidUUID(id) ? UUID.fromString(id) : null;
 
@@ -91,6 +94,7 @@ public class WishlistService {
         }
     }
 
+    @Transactional
     public WishlistEntity createNewWishlist() {
         log.debug("Creating new empty wishlist");
         WishlistEntity wishlistEntity = WishlistEntity.builder()
@@ -108,13 +112,17 @@ public class WishlistService {
             Wishlist wishlist = wishlistMapper.entityToModel(wishlistEntityOptional.get());
 
             if (CollectionUtils.isEmpty(wishlist.getWishlistItems())){
-                wishlist.setWishlistItems(List.of(WishlistItem.builder()
+                wishlist.setWishlistItems(new ArrayList<>(List.of(WishlistItem.builder()
                         .number(1)
                         .wishlistId(UUID.fromString(wishlist.getId()))
-                        .build()));
+                        .build())));
             } else {
+                int nextSequenceNumber = wishlist.getWishlistItems().stream()
+                        .mapToInt(WishlistItem::getNumber)
+                        .max()
+                        .orElse(0) + 1;
                 wishlist.getWishlistItems().add(WishlistItem.builder()
-                        .number(wishlist.getWishlistItems().size() + 1)
+                        .number(nextSequenceNumber)
                         .wishlistId(UUID.fromString(wishlist.getId()))
                         .build());
             }
@@ -123,15 +131,20 @@ public class WishlistService {
         }
     }
 
+    @Transactional
     public void deleteWishlistItemByKey(String wishlistId, Integer sequenceNumber) {
         Optional<WishlistEntity> wishlistEntityOptional = RegaloUtils.isValidUUID(wishlistId) ?
                 wishlistRepository.findByWishlistId(UUID.fromString(wishlistId)) : Optional.empty();
 
-
         if (wishlistEntityOptional.isPresent()) {
-            WishlistItemKey wishlistItemKey = new WishlistItemKey(sequenceNumber, wishlistEntityOptional.get());
+            WishlistEntity wishlistEntity = wishlistEntityOptional.get();
+            WishlistItemKey wishlistItemKey = new WishlistItemKey(sequenceNumber, wishlistEntity);
 
-            wishlistItemRepository.deleteById(wishlistItemKey);
+            if (wishlistItemRepository.existsById(wishlistItemKey)) {
+                wishlistItemRepository.deleteById(wishlistItemKey);
+                wishlistItemRepository.flush();
+                wishlistItemRepository.decrementSequencesAfter(wishlistEntity.getWishlistId(), sequenceNumber);
+            }
         }
     }
 }

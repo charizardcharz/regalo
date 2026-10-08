@@ -92,6 +92,7 @@ public class WishlistView extends VerticalLayout implements HasUrlParameter<Stri
         nameField.addValueChangeListener(e -> wishlist.setName(e.getValue()));
 
         Button addItemButton = new Button("Add Item", e -> {
+            wishlistService.saveWishlist(wishlist);
             wishlistService.createNewWishlistItem(wishlist.getId());
             refreshGrid();
         });
@@ -129,6 +130,7 @@ public class WishlistView extends VerticalLayout implements HasUrlParameter<Stri
         grid.addComponentColumn(item -> {
             Button deleteButton = new Button(VaadinIcon.TRASH.create());
             deleteButton.addClickListener(e -> {
+                wishlistService.saveWishlist(wishlist);
                 wishlistService.deleteWishlistItemByKey(wishlist.getId(), item.getNumber());
                 refreshGrid();
             });
