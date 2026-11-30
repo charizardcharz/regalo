@@ -6,6 +6,7 @@
 
 package net.arcatanium.regalo.controller;
 
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import net.arcatanium.regalo.exception.ResourceNotFoundException;
 import net.arcatanium.regalo.model.Wishlist;
@@ -65,8 +66,19 @@ public class RegaloAPIController {
         }
     }
 
+    @DeleteMapping(value = "/wishlist/{wishlistId}")
+    public ResponseEntity<Void> deleteWishlistStandard(@PathVariable String wishlistId) {
+        boolean result = wishlistService.deleteWishlistById(wishlistId);
+
+        if (!result) {
+            throw new ResourceNotFoundException("Unable to find wishlist with id " + wishlistId);
+        } else {
+            return ResponseEntity.noContent().build();
+        }
+    }
+
     @PostMapping(value = "/wishlist/save")
-    public ResponseEntity<WishlistEntity> saveWishlist(@RequestBody Wishlist wishlist){
+    public ResponseEntity<WishlistEntity> saveWishlist(@Valid @RequestBody Wishlist wishlist){
         Optional<WishlistEntity> wishlistEntityOptional = wishlistService.saveWishlist(wishlist);
 
         if (wishlistEntityOptional.isEmpty()){
@@ -77,7 +89,7 @@ public class RegaloAPIController {
     }
 
     @PutMapping(value = "/wishlist/{wishlistId}/update")
-    public ResponseEntity<WishlistEntity> updateWishlist(@PathVariable String wishlistId, @RequestBody Wishlist wishlist){
+    public ResponseEntity<WishlistEntity> updateWishlist(@PathVariable String wishlistId, @Valid @RequestBody Wishlist wishlist){
         wishlist.setId(wishlistId);
         Optional<WishlistEntity> wishlistEntityOptional = wishlistService.saveWishlist(wishlist);
 
