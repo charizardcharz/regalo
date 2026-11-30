@@ -8,13 +8,19 @@ import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.*;
+import jakarta.persistence.OptimisticLockException;
+import net.arcatanium.regalo.model.MoveDirection;
 import net.arcatanium.regalo.model.Wishlist;
 import net.arcatanium.regalo.model.WishlistItem;
 import net.arcatanium.regalo.service.WishlistService;
+import org.apache.commons.collections4.CollectionUtils;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.util.Optional;
 
@@ -88,14 +94,14 @@ public class WishlistView extends VerticalLayout implements HasUrlParameter<Stri
         topLayout.setAlignItems(Alignment.BASELINE);
 
         TextField nameField = new TextField("Wishlist Name");
-        nameField.setValue(wishlist.getName());
+        nameField.setValue(wishlist.getName() != null ? wishlist.getName() : "");
         nameField.addValueChangeListener(e -> wishlist.setName(e.getValue()));
 
-        Button addItemButton = new Button("Add Item", e -> {
+        Button addItemButton = new Button("Add Item", e -> executeWithConflictHandling(() -> {
             wishlistService.saveWishlist(wishlist);
             wishlistService.createNewWishlistItem(wishlist.getId());
             refreshGrid();
-        });
+        }));
 
         Div topSpacer = new Div();
         topLayout.add(nameField, topSpacer, addItemButton);
@@ -127,15 +133,33 @@ public class WishlistView extends VerticalLayout implements HasUrlParameter<Stri
             return url;
         }).setHeader("URL");
 
+        int itemCount = CollectionUtils.size(wishlist.getWishlistItems());
         grid.addComponentColumn(item -> {
-            Button deleteButton = new Button(VaadinIcon.TRASH.create());
-            deleteButton.addClickListener(e -> {
+            Button moveUpButton = new Button(VaadinIcon.ARROW_UP.create(), e -> executeWithConflictHandling(() -> {
+                wishlistService.saveWishlist(wishlist);
+                wishlistService.moveWishlistItem(wishlist.getId(), item.getNumber(), MoveDirection.UP);
+                refreshGrid();
+            }));
+            moveUpButton.setEnabled(item.getNumber() != null && item.getNumber() > 1);
+            moveUpButton.getElement().setAttribute("aria-label", "Move item up");
+
+            Button moveDownButton = new Button(VaadinIcon.ARROW_DOWN.create(), e -> executeWithConflictHandling(() -> {
+                wishlistService.saveWishlist(wishlist);
+                wishlistService.moveWishlistItem(wishlist.getId(), item.getNumber(), MoveDirection.DOWN);
+                refreshGrid();
+            }));
+            moveDownButton.setEnabled(item.getNumber() != null && item.getNumber() < itemCount);
+            moveDownButton.getElement().setAttribute("aria-label", "Move item down");
+
+            Button deleteButton = new Button(VaadinIcon.TRASH.create(), e -> executeWithConflictHandling(() -> {
                 wishlistService.saveWishlist(wishlist);
                 wishlistService.deleteWishlistItemByKey(wishlist.getId(), item.getNumber());
                 refreshGrid();
-            });
-            return deleteButton;
-        });
+            }));
+            deleteButton.getElement().setAttribute("aria-label", "Delete item");
+
+            return new HorizontalLayout(moveUpButton, moveDownButton, deleteButton);
+        }).setHeader("Actions");
 
         grid.setItems(wishlist.getWishlistItems());
 
@@ -146,10 +170,10 @@ public class WishlistView extends VerticalLayout implements HasUrlParameter<Stri
         HorizontalLayout bottomLayout = new HorizontalLayout();
         bottomLayout.setWidthFull();
 
-        Button saveButton = new Button("Save Wishlist", e -> {
+        Button saveButton = new Button("Save Wishlist", e -> executeWithConflictHandling(() -> {
             wishlistService.saveWishlist(wishlist);
             refreshGrid();
-        });
+        }));
 
         Button returnButton = new Button("Return to View", e -> {
             isEditing = false;
@@ -181,12 +205,21 @@ public class WishlistView extends VerticalLayout implements HasUrlParameter<Stri
         add(bottomLayout);
     }
 
-    private void refreshGrid() {
-        Optional<Wishlist> wishlistOpt = wishlistService.getWishlistById(wishlist.getId());
-        if (wishlistOpt.isPresent()) {
-            wishlist = wishlistOpt.get();
-            // Re-render the whole view to refresh grid items and their bindings
+    private void executeWithConflictHandling(Runnable action) {
+        try {
+            action.run();
+        } catch (OptimisticLockingFailureException | OptimisticLockException ex) {
+            Notification notification = Notification.show(
+                    "This wishlist was modified by another session. Reloading the latest version.",
+                    5000,
+                    Notification.Position.MIDDLE);
+            notification.addThemeVariants(NotificationVariant.LUMO_ERROR);
             showWishlist(wishlist.getId());
         }
+    }
+
+    private void refreshGrid() {
+        // Re-render the whole view to reload fresh entity state and grid bindings
+        showWishlist(wishlist.getId());
     }
 }

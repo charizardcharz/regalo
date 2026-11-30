@@ -12,6 +12,7 @@ import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
 import net.arcatanium.regalo.mapper.WishlistItemMapper;
 import net.arcatanium.regalo.mapper.WishlistMapper;
+import net.arcatanium.regalo.model.MoveDirection;
 import net.arcatanium.regalo.model.Wishlist;
 import net.arcatanium.regalo.model.WishlistItem;
 import net.arcatanium.regalo.model.jpa.WishlistEntity;
@@ -290,6 +291,42 @@ public class WishlistService {
 
         wishlistItemRepository.negateAndDecrementSequencesAfter(uuid, sequenceNumber);
         wishlistItemRepository.restoreNegatedSequences(uuid);
+
+        // Re-fetch after clearAutomatically=true so the lock binds to a managed entity
+        WishlistEntity freshEntity = wishlistRepository.findByWishlistId(uuid).orElseThrow();
+        entityManager.lock(freshEntity, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+
+        return true;
+    }
+
+    @Transactional
+    public boolean moveWishlistItem(String wishlistId, Integer sequenceNumber, MoveDirection direction) {
+        if (sequenceNumber == null || direction == null || !RegaloUtils.isValidUUID(wishlistId)) {
+            return false;
+        }
+
+        UUID uuid = UUID.fromString(wishlistId);
+        Optional<WishlistEntity> wishlistEntityOptional = wishlistRepository.findByWishlistId(uuid);
+        if (wishlistEntityOptional.isEmpty()) {
+            return false;
+        }
+
+        WishlistEntity wishlistEntity = wishlistEntityOptional.get();
+        if (!wishlistItemRepository.existsById(new WishlistItemKey(sequenceNumber, wishlistEntity))) {
+            return false;
+        }
+
+        int targetSequence = direction == MoveDirection.UP ? sequenceNumber - 1 : sequenceNumber + 1;
+        if (targetSequence < 1
+                || !wishlistItemRepository.existsById(new WishlistItemKey(targetSequence, wishlistEntity))) {
+            // Already at boundary: idempotent no-op without modifying DB or bumping version
+            return true;
+        }
+
+        // Swap via sentinel 0 (valid sequences are >= 1) to avoid composite PK collisions in SQLite
+        wishlistItemRepository.updateSequenceNumber(uuid, targetSequence, 0);
+        wishlistItemRepository.updateSequenceNumber(uuid, sequenceNumber, targetSequence);
+        wishlistItemRepository.updateSequenceNumber(uuid, 0, sequenceNumber);
 
         // Re-fetch after clearAutomatically=true so the lock binds to a managed entity
         WishlistEntity freshEntity = wishlistRepository.findByWishlistId(uuid).orElseThrow();

@@ -39,4 +39,8 @@ public interface WishlistItemRepository extends JpaRepository<WishlistItemEntity
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE WishlistItemEntity w SET w.sequenceNumber = -w.sequenceNumber WHERE w.wishlistEntity.wishlistId = :wishlistId AND w.sequenceNumber < 0")
     void restoreNegatedSequences(@Param("wishlistId") UUID wishlistId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE WishlistItemEntity w SET w.sequenceNumber = :newSequence WHERE w.wishlistEntity.wishlistId = :wishlistId AND w.sequenceNumber = :oldSequence")
+    int updateSequenceNumber(@Param("wishlistId") UUID wishlistId, @Param("oldSequence") Integer oldSequence, @Param("newSequence") Integer newSequence);
 }

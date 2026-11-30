@@ -9,6 +9,7 @@ package net.arcatanium.regalo.controller;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import net.arcatanium.regalo.exception.ResourceNotFoundException;
+import net.arcatanium.regalo.model.MoveDirection;
 import net.arcatanium.regalo.model.Wishlist;
 import net.arcatanium.regalo.model.WishlistItem;
 import net.arcatanium.regalo.model.jpa.WishlistEntity;
@@ -125,5 +126,19 @@ public class RegaloAPIController {
                     "Unable to find item " + sequenceNumber + " in wishlist with id " + wishlistId);
         }
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(value = "/wishlist/{wishlistId}/item/{sequenceNumber}/move", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Wishlist> moveWishlistItem(@PathVariable String wishlistId,
+                                                     @PathVariable Integer sequenceNumber,
+                                                     @RequestParam MoveDirection direction) {
+        if (!wishlistService.moveWishlistItem(wishlistId, sequenceNumber, direction)) {
+            throw new ResourceNotFoundException(
+                    "Unable to find item " + sequenceNumber + " in wishlist with id " + wishlistId);
+        }
+
+        return wishlistService.getWishlistById(wishlistId)
+                .map(updated -> new ResponseEntity<>(updated, HttpStatus.OK))
+                .orElseThrow(() -> new ResourceNotFoundException("Unable to find wishlist with id " + wishlistId));
     }
 }
