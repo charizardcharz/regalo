@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.apache.commons.collections4.CollectionUtils;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -25,6 +24,7 @@ public abstract class WishlistMapper {
         WishlistEntity wishlistEntity = WishlistEntity.builder()
                 .wishlistId(wishlist.getId() != null ?  UUID.fromString(wishlist.getId()) : null)
                 .name(wishlist.getName())
+                .version(wishlist.getVersion())
                 .build();
 
         if (CollectionUtils.isEmpty(wishlist.getWishlistItems())) {

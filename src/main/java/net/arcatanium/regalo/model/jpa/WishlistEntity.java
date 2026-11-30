@@ -33,6 +33,7 @@ public class WishlistEntity extends BaseEntity {
     private String name;
 
     @OneToMany(mappedBy = "wishlistEntity", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
+    @OrderBy("sequenceNumber ASC")
     @ToString.Exclude
     private List<WishlistItemEntity> wishlistItemEntityList;
 
@@ -41,5 +42,9 @@ public class WishlistEntity extends BaseEntity {
     @ToString.Exclude
     @JsonIgnore
     private UserEntity userEntity;
+
+    @Version
+    @Column(name = "VERSION", nullable = false, columnDefinition = "INTEGER DEFAULT 0")
+    private Integer version;
 
 }

@@ -6,8 +6,10 @@
 
 package net.arcatanium.regalo.controller;
 
+import jakarta.persistence.OptimisticLockException;
 import net.arcatanium.regalo.exception.ErrorDetails;
 import net.arcatanium.regalo.exception.ResourceNotFoundException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -33,5 +35,14 @@ public class ErrorController {
                 .orElse("Validation failed");
         ErrorDetails errorDetails = new ErrorDetails(Instant.now(), HttpStatus.BAD_REQUEST.value(), message);
         return new ResponseEntity<>(errorDetails, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})
+    public ResponseEntity<ErrorDetails> handleOptimisticLockConflict(Exception ex, WebRequest request) {
+        ErrorDetails errorDetails = new ErrorDetails(
+                Instant.now(),
+                HttpStatus.CONFLICT.value(),
+                "Wishlist was modified by another session. Please reload and try again.");
+        return new ResponseEntity<>(errorDetails, HttpStatus.CONFLICT);
     }
 }

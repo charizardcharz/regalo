@@ -7,23 +7,25 @@
 package net.arcatanium.regalo.model;
 
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import net.arcatanium.regalo.model.jpa.WishlistEntity;
-import org.springframework.util.CollectionUtils;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class Wishlist {
     @Size(max=36)
     private String id;
 
     @Size(max=255)
     private String name;
+
+    private Integer version;
 
     private List<WishlistItem> wishlistItems;
 }

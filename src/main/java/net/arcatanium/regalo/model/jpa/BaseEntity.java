@@ -7,8 +7,6 @@
 package net.arcatanium.regalo.model.jpa;
 
 import jakarta.persistence.MappedSuperclass;
-
-import jakarta.persistence.Version;
 import lombok.Data;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
