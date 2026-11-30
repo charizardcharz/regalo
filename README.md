@@ -10,7 +10,7 @@
 [![Forks][forks-shield]][forks-url]
 [![Stargazers][stars-shield]][stars-url]
 [![Issues][issues-shield]][issues-url]
-[![MPL License][license-shield]][license-url]
+[![AGPL-3.0 License][license-shield]][license-url]
 
 ⚠️ WARNING -- This application is in development and not production ready. Things may break. Expect data loss between versions due to database schema changes.
 
@@ -128,7 +128,7 @@ Don't forget to give the project a star! Thanks again!
 <!-- LICENSE -->
 ## License
 
-Mozilla Public License Version 2.0
+GNU Affero General Public License v3.0
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
