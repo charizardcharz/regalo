@@ -4,10 +4,10 @@ import net.arcatanium.regalo.model.Wishlist;
 import net.arcatanium.regalo.model.WishlistItem;
 import net.arcatanium.regalo.model.jpa.WishlistEntity;
 import net.arcatanium.regalo.model.jpa.WishlistItemEntity;
+import org.apache.commons.collections4.CollectionUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.util.CollectionUtils;
 
 import java.util.List;
 import java.util.UUID;
@@ -25,6 +25,7 @@ public class WishlistMapperTest {
         WishlistEntity wishlistEntity = WishlistEntity.builder()
                 .wishlistId(UUID.fromString("ee7f6cd5-2847-41f4-b26e-cf4140c2154e"))
                 .name("Test List")
+                .version(3)
                 .build();
 
 
@@ -42,6 +43,7 @@ public class WishlistMapperTest {
 
         assertEquals(wishlistEntity.getWishlistId().toString(), wishlist.getId());
         assertEquals(wishlistEntity.getName(), wishlist.getName());
+        assertEquals(wishlistEntity.getVersion(), wishlist.getVersion());
 
         assertFalse(CollectionUtils.isEmpty(wishlist.getWishlistItems()));
 
@@ -56,6 +58,7 @@ public class WishlistMapperTest {
         Wishlist wishlist = Wishlist.builder()
                 .id("ee7f6cd5-2847-41f4-b26e-cf4140c2154e")
                 .name("Test List")
+                .version(5)
                 .build();
 
         WishlistItem wishlistItem = WishlistItem.builder()
@@ -72,6 +75,7 @@ public class WishlistMapperTest {
 
         assertEquals(wishlist.getId(), wishlistEntity.getWishlistId().toString());
         assertEquals(wishlist.getName(), wishlistEntity.getName());
+        assertEquals(wishlist.getVersion(), wishlistEntity.getVersion());
 
         assertFalse(CollectionUtils.isEmpty(wishlistEntity.getWishlistItemEntityList()));
 

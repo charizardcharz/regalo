@@ -8,6 +8,7 @@ package net.arcatanium.regalo.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.arcatanium.regalo.model.Wishlist;
+import net.arcatanium.regalo.model.WishlistItem;
 import net.arcatanium.regalo.model.jpa.WishlistEntity;
 import net.arcatanium.regalo.service.WishlistService;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+import java.util.UUID;
+
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -97,5 +102,146 @@ class RegaloAPIControllerTest {
         // Deleting again should return 404
         mockMvc.perform(get("/api/v1/wishlist/" + wishlistId + "/delete"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void testOptimisticLockConflictAndPartialUpdatePreservesItems() throws Exception {
+        WishlistEntity entity = wishlistService.createNewWishlist();
+        String wishlistId = entity.getWishlistId().toString();
+
+        try {
+            mockMvc.perform(post("/api/v1/wishlist/" + wishlistId + "/item")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(WishlistItem.builder()
+                                    .name("Kept Item")
+                                    .build())))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.number").value(1));
+
+            // Stale version 0 (DB is now at version 1) -> 409 Conflict
+            Wishlist stalePayload = Wishlist.builder()
+                    .name("Conflicting Name")
+                    .version(0)
+                    .build();
+
+            mockMvc.perform(put("/api/v1/wishlist/" + wishlistId + "/update")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(stalePayload)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.errorCode").value(409));
+
+            // Update omitting wishlistItems (null) preserves existing items
+            Wishlist nullItemsUpdate = Wishlist.builder()
+                    .name("Renamed Only")
+                    .version(1)
+                    .build();
+
+            mockMvc.perform(put("/api/v1/wishlist/" + wishlistId + "/update")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(nullItemsUpdate)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.version").value(2))
+                    .andExpect(jsonPath("$.wishlistItemEntityList", hasSize(1)));
+
+            // Update with explicit empty array [] clears items
+            Wishlist clearItemsUpdate = Wishlist.builder()
+                    .name("Cleared Items")
+                    .version(2)
+                    .wishlistItems(List.of())
+                    .build();
+
+            mockMvc.perform(put("/api/v1/wishlist/" + wishlistId + "/update")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(clearItemsUpdate)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.version").value(3))
+                    .andExpect(jsonPath("$.wishlistItemEntityList", hasSize(0)));
+        } finally {
+            wishlistService.deleteWishlistById(wishlistId);
+        }
+    }
+
+    @Test
+    void testGranularItemRestLifecycleAndNotFoundHandling() throws Exception {
+        WishlistEntity entity = wishlistService.createNewWishlist();
+        String wishlistId = entity.getWishlistId().toString();
+        String missingId = UUID.randomUUID().toString();
+
+        try {
+            // Add two items via POST /item
+            mockMvc.perform(post("/api/v1/wishlist/" + wishlistId + "/item")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(WishlistItem.builder()
+                                    .name("First Gift")
+                                    .description("Original desc")
+                                    .url("https://example.com/1")
+                                    .build())))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.number").value(1))
+                    .andExpect(jsonPath("$.name").value("First Gift"));
+
+            mockMvc.perform(post("/api/v1/wishlist/" + wishlistId + "/item")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(WishlistItem.builder()
+                                    .name("Second Gift")
+                                    .build())))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.number").value(2));
+
+            // Update item 1 via PUT /item/1
+            mockMvc.perform(put("/api/v1/wishlist/" + wishlistId + "/item/1")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(WishlistItem.builder()
+                                    .name("Updated First Gift")
+                                    .description("New desc")
+                                    .url("https://example.com/1-new")
+                                    .build())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.number").value(1))
+                    .andExpect(jsonPath("$.name").value("Updated First Gift"))
+                    .andExpect(jsonPath("$.description").value("New desc"));
+
+            // Move item 2 UP -> Second Gift becomes #1, Updated First Gift becomes #2; version bumps 3 -> 4
+            mockMvc.perform(post("/api/v1/wishlist/" + wishlistId + "/item/2/move")
+                            .param("direction", "UP"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.version").value(4))
+                    .andExpect(jsonPath("$.wishlistItems", hasSize(2)))
+                    .andExpect(jsonPath("$.wishlistItems[0].number").value(1))
+                    .andExpect(jsonPath("$.wishlistItems[0].name").value("Second Gift"))
+                    .andExpect(jsonPath("$.wishlistItems[1].number").value(2))
+                    .andExpect(jsonPath("$.wishlistItems[1].name").value("Updated First Gift"));
+
+            // Delete item 1 via DELETE /item/1 -> Updated First Gift renumbers to #1
+            mockMvc.perform(delete("/api/v1/wishlist/" + wishlistId + "/item/1"))
+                    .andExpect(status().isNoContent());
+
+            mockMvc.perform(get("/api/v1/wishlist/" + wishlistId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.version").value(5))
+                    .andExpect(jsonPath("$.wishlistItems", hasSize(1)))
+                    .andExpect(jsonPath("$.wishlistItems[0].number").value(1))
+                    .andExpect(jsonPath("$.wishlistItems[0].name").value("Updated First Gift"));
+
+            // 404 cases for missing wishlists or items
+            mockMvc.perform(post("/api/v1/wishlist/" + missingId + "/item")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(WishlistItem.builder().name("X").build())))
+                    .andExpect(status().isNotFound());
+
+            mockMvc.perform(put("/api/v1/wishlist/" + wishlistId + "/item/99")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(WishlistItem.builder().name("X").build())))
+                    .andExpect(status().isNotFound());
+
+            mockMvc.perform(post("/api/v1/wishlist/" + wishlistId + "/item/99/move")
+                            .param("direction", "UP"))
+                    .andExpect(status().isNotFound());
+
+            mockMvc.perform(delete("/api/v1/wishlist/" + wishlistId + "/item/99"))
+                    .andExpect(status().isNotFound());
+        } finally {
+            wishlistService.deleteWishlistById(wishlistId);
+        }
     }
 }

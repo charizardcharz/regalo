@@ -6,13 +6,14 @@
 
 package net.arcatanium.regalo.service;
 
+import net.arcatanium.regalo.model.MoveDirection;
 import net.arcatanium.regalo.model.Wishlist;
 import net.arcatanium.regalo.model.WishlistItem;
 import net.arcatanium.regalo.model.jpa.WishlistEntity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.util.List;
 import java.util.Optional;
@@ -75,5 +76,119 @@ class WishlistServiceTest {
     void testDeleteNonExistentWishlistReturnsFalse() {
         assertFalse(wishlistService.deleteWishlistById("invalid-uuid"));
         assertFalse(wishlistService.deleteWishlistById(null));
+    }
+
+    @Test
+    void testOptimisticLockingAndNullItemsPreservation() {
+        WishlistEntity entity = wishlistService.createNewWishlist();
+        String wishlistId = entity.getWishlistId().toString();
+        assertEquals(0, entity.getVersion());
+
+        try {
+            // Add item increments version: 0 -> 1
+            Optional<WishlistItem> added = wishlistService.addWishlistItem(wishlistId, WishlistItem.builder()
+                    .name("Item One")
+                    .description("Desc One")
+                    .url("https://example.com/1")
+                    .build());
+            assertTrue(added.isPresent());
+            assertEquals(1, wishlistService.getWishlistById(wishlistId).orElseThrow().getVersion());
+
+            // Update item increments version: 1 -> 2
+            Optional<WishlistItem> updatedItem = wishlistService.updateWishlistItem(wishlistId, 1, WishlistItem.builder()
+                    .name("Item One Updated")
+                    .description("Desc Updated")
+                    .url("https://example.com/1u")
+                    .build());
+            assertTrue(updatedItem.isPresent());
+            assertEquals("Item One Updated", updatedItem.get().getName());
+            assertEquals(2, wishlistService.getWishlistById(wishlistId).orElseThrow().getVersion());
+
+            // Save with matching version & null wishlistItems preserves items and bumps version: 2 -> 3
+            Wishlist partialUpdate = Wishlist.builder()
+                    .id(wishlistId)
+                    .name("Renamed Wishlist")
+                    .version(2)
+                    .wishlistItems(null)
+                    .build();
+            WishlistEntity saved = wishlistService.saveWishlist(partialUpdate).orElseThrow();
+            assertEquals(3, saved.getVersion());
+
+            Wishlist fetched = wishlistService.getWishlistById(wishlistId).orElseThrow();
+            assertEquals("Renamed Wishlist", fetched.getName());
+            assertEquals(1, fetched.getWishlistItems().size());
+            assertEquals("Item One Updated", fetched.getWishlistItems().getFirst().getName());
+
+            // Stale version fails with ObjectOptimisticLockingFailureException
+            Wishlist staleUpdate = Wishlist.builder()
+                    .id(wishlistId)
+                    .name("Stale Write")
+                    .version(1)
+                    .build();
+            assertThrows(ObjectOptimisticLockingFailureException.class,
+                    () -> wishlistService.saveWishlist(staleUpdate));
+
+            // Null version succeeds for legacy v1 compatibility and preserves/clears items properly
+            Wishlist legacyUpdate = Wishlist.builder()
+                    .id(wishlistId)
+                    .name("Legacy v1 Write")
+                    .version(null)
+                    .wishlistItems(List.of())
+                    .build();
+            WishlistEntity legacySaved = wishlistService.saveWishlist(legacyUpdate).orElseThrow();
+            assertEquals(4, legacySaved.getVersion());
+            assertTrue(wishlistService.getWishlistById(wishlistId).orElseThrow().getWishlistItems().isEmpty());
+        } finally {
+            wishlistService.deleteWishlistById(wishlistId);
+        }
+    }
+
+    @Test
+    void testReorderingAndDeleteAfterReorder() {
+        WishlistEntity entity = wishlistService.createNewWishlist();
+        String wishlistId = entity.getWishlistId().toString();
+
+        try {
+            wishlistService.addWishlistItem(wishlistId, WishlistItem.builder()
+                    .name("A").description("Desc A").url("https://example.com/a").build());
+            wishlistService.addWishlistItem(wishlistId, WishlistItem.builder()
+                    .name("B").description("Desc B").url("https://example.com/b").build());
+            wishlistService.addWishlistItem(wishlistId, WishlistItem.builder()
+                    .name("C").description("Desc C").url("https://example.com/c").build());
+
+            Integer versionBeforeMove = wishlistService.getWishlistById(wishlistId).orElseThrow().getVersion();
+
+            // Move item 3 UP -> [A(1), C(2), B(3)]
+            assertTrue(wishlistService.moveWishlistItem(wishlistId, 3, MoveDirection.UP));
+            Wishlist afterMove = wishlistService.getWishlistById(wishlistId).orElseThrow();
+            assertEquals(versionBeforeMove + 1, afterMove.getVersion());
+            List<WishlistItem> movedItems = afterMove.getWishlistItems();
+            assertEquals(List.of("A", "C", "B"), movedItems.stream().map(WishlistItem::getName).toList());
+            assertEquals(List.of(1, 2, 3), movedItems.stream().map(WishlistItem::getNumber).toList());
+            assertEquals("Desc C", movedItems.get(1).getDescription());
+            assertEquals("https://example.com/c", movedItems.get(1).getUrl());
+
+            // Boundary moves are safe no-ops without bumping version
+            Integer versionAtBoundary = afterMove.getVersion();
+            assertTrue(wishlistService.moveWishlistItem(wishlistId, 1, MoveDirection.UP));
+            assertTrue(wishlistService.moveWishlistItem(wishlistId, 3, MoveDirection.DOWN));
+            Wishlist afterBoundary = wishlistService.getWishlistById(wishlistId).orElseThrow();
+            assertEquals(versionAtBoundary, afterBoundary.getVersion());
+            assertEquals(List.of("A", "C", "B"),
+                    afterBoundary.getWishlistItems().stream().map(WishlistItem::getName).toList());
+
+            // Delete item 1 AFTER reordering -> SQLite two-pass negation shifts cleanly to [C(1), B(2)]
+            assertTrue(wishlistService.deleteWishlistItemByKey(wishlistId, 1));
+            Wishlist afterDelete = wishlistService.getWishlistById(wishlistId).orElseThrow();
+            assertEquals(versionAtBoundary + 1, afterDelete.getVersion());
+            List<WishlistItem> remainingItems = afterDelete.getWishlistItems();
+            assertEquals(2, remainingItems.size());
+            assertEquals(1, remainingItems.get(0).getNumber());
+            assertEquals("C", remainingItems.get(0).getName());
+            assertEquals(2, remainingItems.get(1).getNumber());
+            assertEquals("B", remainingItems.get(1).getName());
+        } finally {
+            wishlistService.deleteWishlistById(wishlistId);
+        }
     }
 }
