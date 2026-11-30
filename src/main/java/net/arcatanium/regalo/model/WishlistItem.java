@@ -8,15 +8,17 @@ package net.arcatanium.regalo.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import net.arcatanium.regalo.model.jpa.WishlistEntity;
-import net.arcatanium.regalo.model.jpa.WishlistItemEntity;
+import lombok.NoArgsConstructor;
 
 import java.util.UUID;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class WishlistItem {
     private Integer number;
 

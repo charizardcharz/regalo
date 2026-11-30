@@ -20,7 +20,6 @@ import net.arcatanium.regalo.model.jpa.WishlistItemKey;
 import net.arcatanium.regalo.repository.WishlistItemRepository;
 import net.arcatanium.regalo.repository.WishlistRepository;
 import net.arcatanium.regalo.util.RegaloUtils;
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -205,46 +204,97 @@ public class WishlistService {
 
     @Transactional
     public void createNewWishlistItem(String wishlistId) {
-        log.debug("Creating new empty wishlist item");
-        Optional<WishlistEntity> wishlistEntityOptional = RegaloUtils.isValidUUID(wishlistId) ?
-                wishlistRepository.findByWishlistId(UUID.fromString(wishlistId)) : Optional.empty();
-        if (wishlistEntityOptional.isPresent()){
-            Wishlist wishlist = wishlistMapper.entityToModel(wishlistEntityOptional.get());
-
-            if (CollectionUtils.isEmpty(wishlist.getWishlistItems())){
-                wishlist.setWishlistItems(new ArrayList<>(List.of(WishlistItem.builder()
-                        .number(1)
-                        .wishlistId(UUID.fromString(wishlist.getId()))
-                        .build())));
-            } else {
-                int nextSequenceNumber = wishlist.getWishlistItems().stream()
-                        .mapToInt(WishlistItem::getNumber)
-                        .max()
-                        .orElse(0) + 1;
-                wishlist.getWishlistItems().add(WishlistItem.builder()
-                        .number(nextSequenceNumber)
-                        .wishlistId(UUID.fromString(wishlist.getId()))
-                        .build());
-            }
-
-            wishlistRepository.saveAndFlush(wishlistMapper.modelToEntity(wishlist));
-        }
+        addWishlistItem(wishlistId, null);
     }
 
     @Transactional
-    public void deleteWishlistItemByKey(String wishlistId, Integer sequenceNumber) {
-        Optional<WishlistEntity> wishlistEntityOptional = RegaloUtils.isValidUUID(wishlistId) ?
-                wishlistRepository.findByWishlistId(UUID.fromString(wishlistId)) : Optional.empty();
-
-        if (wishlistEntityOptional.isPresent()) {
-            WishlistEntity wishlistEntity = wishlistEntityOptional.get();
-            WishlistItemKey wishlistItemKey = new WishlistItemKey(sequenceNumber, wishlistEntity);
-
-            if (wishlistItemRepository.existsById(wishlistItemKey)) {
-                wishlistItemRepository.deleteById(wishlistItemKey);
-                wishlistItemRepository.flush();
-                wishlistItemRepository.decrementSequencesAfter(wishlistEntity.getWishlistId(), sequenceNumber);
-            }
+    public Optional<WishlistItem> addWishlistItem(String wishlistId, WishlistItem item) {
+        log.debug("Adding wishlist item to wishlist {}", wishlistId);
+        if (!RegaloUtils.isValidUUID(wishlistId)) {
+            return Optional.empty();
         }
+
+        UUID uuid = UUID.fromString(wishlistId);
+        Optional<WishlistEntity> wishlistEntityOptional = wishlistRepository.findByWishlistId(uuid);
+        if (wishlistEntityOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        WishlistEntity wishlistEntity = wishlistEntityOptional.get();
+        int nextSequence = wishlistItemRepository.findMaxSequenceNumberByWishlistId(uuid) + 1;
+
+        WishlistItemEntity newItem = WishlistItemEntity.builder()
+                .sequenceNumber(nextSequence)
+                .wishlistEntity(wishlistEntity)
+                .name(item != null ? item.getName() : null)
+                .description(item != null ? item.getDescription() : null)
+                .url(item != null ? item.getUrl() : null)
+                .build();
+
+        if (wishlistEntity.getWishlistItemEntityList() == null) {
+            wishlistEntity.setWishlistItemEntityList(new ArrayList<>());
+        }
+        wishlistEntity.getWishlistItemEntityList().add(newItem);
+
+        // Bump parent wishlist version so concurrent editors detect item additions
+        entityManager.lock(wishlistEntity, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+        wishlistRepository.saveAndFlush(wishlistEntity);
+
+        return Optional.of(wishlistItemMapper.entityToModel(newItem));
+    }
+
+    @Transactional
+    public Optional<WishlistItem> updateWishlistItem(String wishlistId, Integer sequenceNumber, WishlistItem updatedItem) {
+        if (sequenceNumber == null || updatedItem == null || !RegaloUtils.isValidUUID(wishlistId)) {
+            return Optional.empty();
+        }
+
+        UUID uuid = UUID.fromString(wishlistId);
+        Optional<WishlistEntity> wishlistEntityOptional = wishlistRepository.findByWishlistId(uuid);
+        if (wishlistEntityOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        WishlistEntity wishlistEntity = wishlistEntityOptional.get();
+        Optional<WishlistItemEntity> itemOpt = wishlistItemRepository.findById(new WishlistItemKey(sequenceNumber, wishlistEntity));
+        if (itemOpt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        WishlistItemEntity itemEntity = itemOpt.get();
+        itemEntity.setName(updatedItem.getName());
+        itemEntity.setDescription(updatedItem.getDescription());
+        itemEntity.setUrl(updatedItem.getUrl());
+
+        entityManager.lock(wishlistEntity, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+        wishlistItemRepository.saveAndFlush(itemEntity);
+
+        return Optional.of(wishlistItemMapper.entityToModel(itemEntity));
+    }
+
+    @Transactional
+    public boolean deleteWishlistItemByKey(String wishlistId, Integer sequenceNumber) {
+        if (sequenceNumber == null || !RegaloUtils.isValidUUID(wishlistId)) {
+            return false;
+        }
+
+        UUID uuid = UUID.fromString(wishlistId);
+        if (!wishlistRepository.existsById(uuid)) {
+            return false;
+        }
+
+        int deleted = wishlistItemRepository.deleteByWishlistIdAndSequenceNumber(uuid, sequenceNumber);
+        if (deleted == 0) {
+            return false;
+        }
+
+        wishlistItemRepository.negateAndDecrementSequencesAfter(uuid, sequenceNumber);
+        wishlistItemRepository.restoreNegatedSequences(uuid);
+
+        // Re-fetch after clearAutomatically=true so the lock binds to a managed entity
+        WishlistEntity freshEntity = wishlistRepository.findByWishlistId(uuid).orElseThrow();
+        entityManager.lock(freshEntity, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+
+        return true;
     }
 }

@@ -10,13 +10,14 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import net.arcatanium.regalo.exception.ResourceNotFoundException;
 import net.arcatanium.regalo.model.Wishlist;
+import net.arcatanium.regalo.model.WishlistItem;
 import net.arcatanium.regalo.model.jpa.WishlistEntity;
 import net.arcatanium.regalo.service.WishlistService;
+import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -98,5 +99,31 @@ public class RegaloAPIController {
         }
 
         return new ResponseEntity<>(wishlistEntityOptional.get(), HttpStatus.OK);
+    }
+
+    @PostMapping(value = "/wishlist/{wishlistId}/item", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<WishlistItem> addWishlistItem(@PathVariable String wishlistId, @Valid @RequestBody(required = false) WishlistItem wishlistItem) {
+        return wishlistService.addWishlistItem(wishlistId, wishlistItem)
+                .map(created -> new ResponseEntity<>(created, HttpStatus.CREATED))
+                .orElseThrow(() -> new ResourceNotFoundException("Unable to find wishlist with id " + wishlistId));
+    }
+
+    @PutMapping(value = "/wishlist/{wishlistId}/item/{sequenceNumber}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<WishlistItem> updateWishlistItem(@PathVariable String wishlistId,
+                                                           @PathVariable Integer sequenceNumber,
+                                                           @Valid @RequestBody WishlistItem wishlistItem) {
+        return wishlistService.updateWishlistItem(wishlistId, sequenceNumber, wishlistItem)
+                .map(updated -> new ResponseEntity<>(updated, HttpStatus.OK))
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Unable to find item " + sequenceNumber + " in wishlist with id " + wishlistId));
+    }
+
+    @DeleteMapping(value = "/wishlist/{wishlistId}/item/{sequenceNumber}")
+    public ResponseEntity<Void> deleteWishlistItem(@PathVariable String wishlistId, @PathVariable Integer sequenceNumber) {
+        if (!wishlistService.deleteWishlistItemByKey(wishlistId, sequenceNumber)) {
+            throw new ResourceNotFoundException(
+                    "Unable to find item " + sequenceNumber + " in wishlist with id " + wishlistId);
+        }
+        return ResponseEntity.noContent().build();
     }
 }

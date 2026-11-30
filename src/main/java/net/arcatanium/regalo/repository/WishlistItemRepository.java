@@ -21,7 +21,22 @@ public interface WishlistItemRepository extends JpaRepository<WishlistItemEntity
     @Query(value = "SELECT * FROM " + WishlistItemEntity.WISHLIST_ITEM_TABLE_NAME + " WHERE WISHLIST_ID = :wishlistId", nativeQuery = true)
     List<WishlistItemEntity> findByWishlistId(UUID wishlistId);
 
-    @Modifying
-    @Query("UPDATE WishlistItemEntity w SET w.sequenceNumber = w.sequenceNumber - 1 WHERE w.wishlistEntity.wishlistId = :wishlistId AND w.sequenceNumber > :sequenceNumber")
-    void decrementSequencesAfter(@Param("wishlistId") UUID wishlistId, @Param("sequenceNumber") Integer sequenceNumber);
+    @Query("SELECT COALESCE(MAX(w.sequenceNumber), 0) FROM WishlistItemEntity w WHERE w.wishlistEntity.wishlistId = :wishlistId")
+    int findMaxSequenceNumberByWishlistId(@Param("wishlistId") UUID wishlistId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM WishlistItemEntity w WHERE w.wishlistEntity.wishlistId = :wishlistId AND w.sequenceNumber = :sequenceNumber")
+    int deleteByWishlistIdAndSequenceNumber(@Param("wishlistId") UUID wishlistId, @Param("sequenceNumber") Integer sequenceNumber);
+
+    /**
+     * Two-pass negation avoids SQLite composite PK collisions when row physical order differs
+     * from sequence order (e.g. after reordering items) during a bulk sequence decrement.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE WishlistItemEntity w SET w.sequenceNumber = -(w.sequenceNumber - 1) WHERE w.wishlistEntity.wishlistId = :wishlistId AND w.sequenceNumber > :sequenceNumber")
+    void negateAndDecrementSequencesAfter(@Param("wishlistId") UUID wishlistId, @Param("sequenceNumber") Integer sequenceNumber);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE WishlistItemEntity w SET w.sequenceNumber = -w.sequenceNumber WHERE w.wishlistEntity.wishlistId = :wishlistId AND w.sequenceNumber < 0")
+    void restoreNegatedSequences(@Param("wishlistId") UUID wishlistId);
 }
