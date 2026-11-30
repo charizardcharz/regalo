@@ -191,4 +191,30 @@ class WishlistServiceTest {
             wishlistService.deleteWishlistById(wishlistId);
         }
     }
+
+    @Test
+    void testCreateNamedWishlistAndRenameWithOptimisticLocking() {
+        WishlistEntity entity = wishlistService.createNewWishlist("  Birthday Ideas  ");
+        String wishlistId = entity.getWishlistId().toString();
+
+        try {
+            Wishlist created = wishlistService.getWishlistById(wishlistId).orElseThrow();
+            assertEquals("Birthday Ideas", created.getName());
+            Integer initialVersion = created.getVersion();
+
+            assertTrue(wishlistService.renameWishlist(wishlistId, "  Updated Birthday  ", initialVersion));
+            Wishlist renamed = wishlistService.getWishlistById(wishlistId).orElseThrow();
+            assertEquals("Updated Birthday", renamed.getName());
+            assertEquals(initialVersion + 1, renamed.getVersion());
+
+            // Stale version should fail with optimistic locking conflict
+            assertThrows(ObjectOptimisticLockingFailureException.class,
+                    () -> wishlistService.renameWishlist(wishlistId, "Stale Rename", initialVersion));
+
+            // Blank name returns false without changing anything
+            assertFalse(wishlistService.renameWishlist(wishlistId, "   ", renamed.getVersion()));
+        } finally {
+            wishlistService.deleteWishlistById(wishlistId);
+        }
+    }
 }

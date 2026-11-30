@@ -205,11 +205,44 @@ public class WishlistService {
 
     @Transactional
     public WishlistEntity createNewWishlist() {
-        log.debug("Creating new empty wishlist");
+        return createNewWishlist("New Wishlist");
+    }
+
+    @Transactional
+    public WishlistEntity createNewWishlist(String name) {
+        String normalizedName = StringUtils.isNotBlank(name) ? name.trim() : "New Wishlist";
+        log.debug("Creating new wishlist with name {}", normalizedName);
         WishlistEntity wishlistEntity = WishlistEntity.builder()
-                .name("New Wishlist")
+                .name(normalizedName)
                 .build();
         return wishlistRepository.saveAndFlush(wishlistEntity);
+    }
+
+    @Transactional
+    public boolean renameWishlist(String wishlistId, String name) {
+        return renameWishlist(wishlistId, name, null);
+    }
+
+    @Transactional
+    public boolean renameWishlist(String wishlistId, String name, Integer expectedVersion) {
+        if (StringUtils.isBlank(name) || !RegaloUtils.isValidUUID(wishlistId)) {
+            return false;
+        }
+
+        UUID uuid = UUID.fromString(wishlistId);
+        Optional<WishlistEntity> wishlistEntityOptional = wishlistRepository.findByWishlistId(uuid);
+        if (wishlistEntityOptional.isEmpty()) {
+            return false;
+        }
+
+        WishlistEntity wishlistEntity = wishlistEntityOptional.get();
+        if (expectedVersion != null && !Objects.equals(wishlistEntity.getVersion(), expectedVersion)) {
+            throw new ObjectOptimisticLockingFailureException(WishlistEntity.class, uuid);
+        }
+
+        wishlistEntity.setName(name.trim());
+        wishlistRepository.saveAndFlush(wishlistEntity);
+        return true;
     }
 
     @Transactional

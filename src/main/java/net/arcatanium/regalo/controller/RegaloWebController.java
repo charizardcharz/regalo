@@ -34,11 +34,6 @@ public class RegaloWebController {
         this.wishlistService = wishlistService;
     }
 
-    @GetMapping("/wishlists")
-    public String getAllWishlists () {
-        return "redirect:/";
-    }
-
     @GetMapping("/wishlist/display")
     public String getWishlistsById (@RequestParam(name="id") String wishlistId) {
         return "redirect:/wishlist/" + wishlistId;

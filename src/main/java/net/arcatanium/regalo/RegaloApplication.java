@@ -15,14 +15,24 @@
 
 package net.arcatanium.regalo;
 
+import com.vaadin.flow.component.page.AppShellConfigurator;
+import com.vaadin.flow.server.AppShellSettings;
+import com.vaadin.flow.theme.Theme;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class RegaloApplication {
+@Theme("regalo")
+public class RegaloApplication implements AppShellConfigurator {
 
 	public static void main(String[] args) {
 		SpringApplication.run(RegaloApplication.class, args);
 	}
 
+	@Override
+	public void configurePage(AppShellSettings settings) {
+		settings.addLink("preconnect", "https://fonts.googleapis.com");
+		settings.addLink("preconnect", "https://fonts.gstatic.com");
+		settings.addLink("stylesheet", "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+	}
 }

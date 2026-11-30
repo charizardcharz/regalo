@@ -1,0 +1,144 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
+package net.arcatanium.regalo;
+
+import net.arcatanium.regalo.model.jpa.WishlistEntity;
+import net.arcatanium.regalo.service.AuthService;
+import net.arcatanium.regalo.service.WishlistService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "regalo.auth.api-keys=secret-key-1,secret-key-2"
+        })
+class SecurityAndApiKeyTests {
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private WishlistService wishlistService;
+
+    @Autowired
+    private AuthService authService;
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .build();
+
+    private URI uri(String path) {
+        return URI.create("http://localhost:" + port + path);
+    }
+
+    @Test
+    void unauthenticatedApiRequestReturns401NotRedirect() throws Exception {
+        HttpResponse<String> response = httpClient.send(
+                HttpRequest.newBuilder(uri("/api/v1/wishlists")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.statusCode());
+    }
+
+    @Test
+    void invalidApiKeyReturns401() throws Exception {
+        HttpResponse<String> headerResp = httpClient.send(
+                HttpRequest.newBuilder(uri("/api/v1/wishlists"))
+                        .header("X-API-Key", "wrong-key")
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), headerResp.statusCode());
+
+        HttpResponse<String> bearerResp = httpClient.send(
+                HttpRequest.newBuilder(uri("/api/v1/wishlists"))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer wrong-key")
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), bearerResp.statusCode());
+    }
+
+    @Test
+    void validApiKeyViaHeaderAndBearerAuthenticatesApiRequests() throws Exception {
+        WishlistEntity created = wishlistService.createNewWishlist("API Key Test List");
+        String wishlistId = created.getWishlistId().toString();
+
+        try {
+            HttpResponse<String> headerResp = httpClient.send(
+                    HttpRequest.newBuilder(uri("/api/v1/wishlist/" + wishlistId))
+                            .header("X-API-Key", "secret-key-1")
+                            .GET()
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(HttpStatus.OK.value(), headerResp.statusCode());
+            assertTrue(headerResp.body().contains("API Key Test List"));
+
+            HttpResponse<String> bearerResp = httpClient.send(
+                    HttpRequest.newBuilder(uri("/api/v1/wishlist/" + wishlistId))
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer secret-key-2")
+                            .GET()
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(HttpStatus.OK.value(), bearerResp.statusCode());
+            assertTrue(bearerResp.body().contains("API Key Test List"));
+        } finally {
+            wishlistService.deleteWishlistById(wishlistId);
+        }
+    }
+
+    @Test
+    void unauthenticatedWebRequestRedirectsToLogin() throws Exception {
+        for (String path : new String[]{"/", "/wishlists", "/wishlist/test-id", "/wishlist/display?id=test"}) {
+            HttpResponse<String> response = httpClient.send(
+                    HttpRequest.newBuilder(uri(path)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+
+            assertEquals(HttpStatus.FOUND.value(), response.statusCode(),
+                    "Expected 302 redirect for unauthenticated path: " + path);
+            String location = response.headers().firstValue(HttpHeaders.LOCATION).orElse("");
+            assertTrue(location.endsWith("/login"),
+                    "Expected redirect to /login for path " + path + ", got: " + location);
+        }
+    }
+
+    @Test
+    void devLoginEndpointIsNotEnabledByDefault() throws Exception {
+        assertFalse(authService.isDevAuthEnabled());
+        HttpResponse<String> response = httpClient.send(
+                HttpRequest.newBuilder(uri("/dev-login"))
+                        .POST(HttpRequest.BodyPublishers.noBody())
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertTrue(response.statusCode() == HttpStatus.FORBIDDEN.value()
+                || response.statusCode() == HttpStatus.FOUND.value(),
+                "Expected 403 or 302 when dev-login is disabled, got: " + response.statusCode());
+    }
+
+    @Test
+    void defaultOAuthProvidersReportUnconfigured() {
+        assertTrue(authService.isAuthEnabled());
+        assertFalse(authService.isGoogleConfigured());
+        assertFalse(authService.isAppleConfigured());
+        assertFalse(authService.isFacebookConfigured());
+    }
+}

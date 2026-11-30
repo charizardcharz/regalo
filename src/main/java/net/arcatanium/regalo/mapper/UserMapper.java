@@ -15,5 +15,13 @@ public interface UserMapper {
     User entityToModel (UserEntity userEntity);
 
     @Mapping(target = "wishlistEntityList", source = "wishlists")
+    @Mapping(target = "email", ignore = true)
+    @Mapping(target = "firstName", ignore = true)
+    @Mapping(target = "lastName", ignore = true)
+    @Mapping(target = "preferredName", ignore = true)
+    @Mapping(target = "username", ignore = true)
+    @Mapping(target = "passwordHash", ignore = true)
+    @Mapping(target = "role", ignore = true)
+    @Mapping(target = "enabled", ignore = true)
     UserEntity modelToEntity (User user);
 }

@@ -1,0 +1,1184 @@
+/* ==========================================================================
+   Regalo Vaadin Theme (Light & Dark Modes)
+   Light Palette:
+     Primary:    Vibrant Coral       #FF6B6B
+     Secondary:  Deep Teal           #1A936F
+     Accent:     Warm Marigold       #FFD166
+     Background: Warm Alabaster      #FFFDF9
+     Surface:    Soft Sand           #F4EFEA
+     Text:       Deep Charcoal       #2B2D42
+   Dark Palette ([theme~="dark"] / [data-theme="dark"]):
+     Primary:    Luminous Coral      #FF7E7E
+     Secondary:  Bright Seafoam Teal #38C19A
+     Accent:     Soft Marigold       #FFD875
+     Background: Deep Obsidian Slate #181920
+     Surface:    Elevated Charcoal   #232530
+     Border:     Muted Slate         #343746
+     Text:       Warm Ivory          #F5F3EF
+     Text Muted: Cool Pewter         #A9ACB8
+   ========================================================================== */
+
+html {
+    color-scheme: light;
+
+    /* Core Brand Palette */
+    --regalo-primary: #FF6B6B;
+    --regalo-primary-hover: #E85555;
+    --regalo-primary-active: #D94848;
+    --regalo-primary-soft: rgba(255, 107, 107, 0.12);
+    --regalo-primary-tint: #FFEAEA;
+    --regalo-on-primary: #FFFFFF;
+    --regalo-primary-glow: 0 6px 16px rgba(255, 107, 107, 0.28);
+    --regalo-focus-ring: 0 0 0 3px rgba(255, 107, 107, 0.18);
+
+    --regalo-secondary: #1A936F;
+    --regalo-secondary-hover: #147A5B;
+    --regalo-secondary-soft: rgba(26, 147, 111, 0.12);
+    --regalo-secondary-tint: #E5F4EE;
+    --regalo-on-secondary: #FFFFFF;
+
+    --regalo-accent: #FFD166;
+    --regalo-accent-hover: #F5C249;
+    --regalo-accent-soft: rgba(255, 209, 102, 0.28);
+    --regalo-accent-tint: #FFF5D9;
+    --regalo-on-accent: #2B2D42;
+
+    --regalo-danger: #C93B4B;
+    --regalo-danger-hover: #B02F3E;
+    --regalo-danger-soft-bg: var(--regalo-primary-tint);
+    --regalo-danger-soft-text: #B02F3E;
+    --regalo-on-danger: #FFFFFF;
+
+    --regalo-bg: #FFFDF9;
+    --regalo-surface: #F4EFEA;
+    --regalo-surface-elevated: #FAF7F3;
+    --regalo-surface-white: #FFFFFF;
+    --regalo-sidebar-bg: #FFFFFF;
+    --regalo-view-active-bg: #FFFFFF;
+    --regalo-border: #E5DDD4;
+    --regalo-border-strong: #D7CCC0;
+    --regalo-hover-subtle: rgba(43, 45, 66, 0.06);
+    --regalo-table-hover-bg: rgba(255, 107, 107, 0.05);
+
+    --regalo-hero-bg: linear-gradient(125deg, #FFF1EE 0%, var(--regalo-surface) 58%, #FFF7DC 100%);
+
+    --regalo-text: #2B2D42;
+    --regalo-text-muted: #5E6178;
+    --regalo-text-subtle: #787B91;
+
+    /* Radii & Shadows */
+    --regalo-radius-sm: 10px;
+    --regalo-radius-md: 12px;
+    --regalo-radius-lg: 18px;
+    --regalo-radius-xl: 22px;
+    --regalo-shadow-xs: 0 1px 2px rgba(43, 45, 66, 0.05);
+    --regalo-shadow-sm: 0 4px 14px rgba(43, 45, 66, 0.06);
+    --regalo-shadow-md: 0 10px 26px rgba(43, 45, 66, 0.09);
+    --regalo-brand-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+
+    /* Vaadin Lumo Overrides (Light) */
+    --lumo-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --lumo-base-color: var(--regalo-bg);
+    --lumo-body-text-color: var(--regalo-text);
+    --lumo-header-text-color: var(--regalo-text);
+    --lumo-secondary-text-color: var(--regalo-text-muted);
+    --lumo-tertiary-text-color: var(--regalo-text-subtle);
+    --lumo-primary-color: var(--regalo-primary);
+    --lumo-primary-text-color: var(--regalo-primary-hover);
+    --lumo-primary-contrast-color: var(--regalo-on-primary);
+    --lumo-success-color: var(--regalo-secondary);
+    --lumo-success-text-color: var(--regalo-secondary);
+    --lumo-error-color: var(--regalo-danger);
+    --lumo-error-text-color: var(--regalo-danger);
+    --lumo-contrast-5pct: var(--regalo-surface);
+    --lumo-contrast-10pct: var(--regalo-border);
+    --lumo-contrast-20pct: var(--regalo-border-strong);
+    --lumo-border-radius-s: 8px;
+    --lumo-border-radius-m: 12px;
+    --lumo-border-radius-l: 18px;
+}
+
+html[theme~="dark"],
+html[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Dark Mode Brand Palette */
+    --regalo-primary: #FF7E7E;
+    --regalo-primary-hover: #FF9494;
+    --regalo-primary-active: #F06D6D;
+    --regalo-primary-soft: rgba(255, 126, 126, 0.16);
+    --regalo-primary-tint: rgba(255, 126, 126, 0.16);
+    --regalo-on-primary: #181920;
+    --regalo-primary-glow: none;
+    --regalo-focus-ring: 0 0 0 3px rgba(255, 126, 126, 0.25);
+
+    --regalo-secondary: #38C19A;
+    --regalo-secondary-hover: #52D4AE;
+    --regalo-secondary-soft: rgba(56, 193, 154, 0.16);
+    --regalo-secondary-tint: rgba(56, 193, 154, 0.16);
+    --regalo-on-secondary: #181920;
+
+    --regalo-accent: #FFD875;
+    --regalo-accent-hover: #FFE49E;
+    --regalo-accent-soft: rgba(255, 216, 117, 0.2);
+    --regalo-accent-tint: rgba(255, 216, 117, 0.14);
+    --regalo-on-accent: #181920;
+
+    --regalo-danger: #D94B5C;
+    --regalo-danger-hover: #E85E6F;
+    --regalo-danger-soft-bg: rgba(255, 126, 126, 0.14);
+    --regalo-danger-soft-text: #FF8F8F;
+    --regalo-on-danger: #FFFFFF;
+
+    --regalo-bg: #181920;
+    --regalo-surface: #232530;
+    --regalo-surface-elevated: #2B2E3C;
+    --regalo-surface-white: #232530;
+    --regalo-sidebar-bg: #232530;
+    --regalo-view-active-bg: #181920;
+    --regalo-border: #343746;
+    --regalo-border-strong: #464A5E;
+    --regalo-hover-subtle: rgba(245, 243, 239, 0.08);
+    --regalo-table-hover-bg: rgba(255, 126, 126, 0.07);
+
+    --regalo-hero-bg: linear-gradient(125deg, rgba(255, 126, 126, 0.11) 0%, #232530 56%, rgba(255, 216, 117, 0.09) 100%), #232530;
+
+    --regalo-text: #F5F3EF;
+    --regalo-text-muted: #A9ACB8;
+    --regalo-text-subtle: #A9ACB8;
+
+    --regalo-shadow-xs: none;
+    --regalo-shadow-sm: none;
+    --regalo-shadow-md: 0 12px 32px rgba(0, 0, 0, 0.35);
+    --regalo-brand-shadow: none;
+
+    /* Vaadin Lumo Overrides (Dark) */
+    --lumo-base-color: var(--regalo-bg);
+    --lumo-body-text-color: var(--regalo-text);
+    --lumo-header-text-color: var(--regalo-text);
+    --lumo-secondary-text-color: var(--regalo-text-muted);
+    --lumo-tertiary-text-color: var(--regalo-text-subtle);
+    --lumo-primary-color: var(--regalo-primary);
+    --lumo-primary-text-color: var(--regalo-primary);
+    --lumo-primary-contrast-color: var(--regalo-on-primary);
+    --lumo-success-color: var(--regalo-secondary);
+    --lumo-success-text-color: var(--regalo-secondary);
+    --lumo-error-color: var(--regalo-danger);
+    --lumo-error-text-color: #FF8F8F;
+    --lumo-contrast-5pct: var(--regalo-surface);
+    --lumo-contrast-10pct: var(--regalo-border);
+    --lumo-contrast-20pct: var(--regalo-border-strong);
+    --lumo-tint-5pct: rgba(255, 255, 255, 0.04);
+}
+
+html,
+body {
+    background-color: var(--regalo-bg);
+    color: var(--regalo-text);
+    font-family: var(--lumo-font-family);
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ==========================================================================
+   Vaadin AppLayout Shell & Sidebar Drawer
+   ========================================================================== */
+
+vaadin-app-layout {
+    --vaadin-app-layout-drawer-width: 248px;
+    background-color: var(--regalo-bg);
+}
+
+vaadin-app-layout::part(drawer) {
+    background-color: var(--regalo-sidebar-bg);
+    border-right: 1px solid var(--regalo-border);
+    box-shadow: none;
+}
+
+vaadin-app-layout::part(navbar) {
+    background-color: var(--regalo-sidebar-bg);
+    border-bottom: 1px solid var(--regalo-border);
+    padding: 0.5rem 1rem;
+    min-height: 58px;
+}
+
+@media (min-width: 920px) {
+    vaadin-app-layout::part(navbar) {
+        display: none;
+    }
+}
+
+.regalo-mobile-navbar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.regalo-mobile-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.regalo-sidebar {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 1.5rem 1.15rem 1.25rem;
+    box-sizing: border-box;
+    background-color: var(--regalo-sidebar-bg);
+}
+
+.regalo-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    text-decoration: none;
+    color: var(--regalo-text);
+    cursor: pointer;
+}
+
+.regalo-brand:hover {
+    text-decoration: none;
+}
+
+.regalo-brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background-color: var(--regalo-primary);
+    color: var(--regalo-on-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--regalo-brand-shadow);
+    flex-shrink: 0;
+}
+
+.regalo-brand-mark vaadin-icon {
+    width: 17px;
+    height: 17px;
+}
+
+.regalo-brand-name {
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--regalo-text);
+}
+
+.regalo-brand-tagline {
+    margin: 0.5rem 0 1.4rem;
+    font-size: 0.82rem;
+    color: var(--regalo-text-muted);
+    line-height: 1.4;
+}
+
+.regalo-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.regalo-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--regalo-radius-md);
+    text-decoration: none;
+    color: var(--regalo-text-muted);
+    font-size: 0.92rem;
+    font-weight: 600;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    cursor: pointer;
+}
+
+.regalo-nav-link:hover {
+    background-color: var(--regalo-hover-subtle);
+    color: var(--regalo-text);
+    text-decoration: none;
+}
+
+.regalo-nav-link vaadin-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.regalo-nav-link.is-active {
+    background-color: var(--regalo-primary-soft);
+    color: var(--regalo-primary-hover);
+}
+
+html[theme~="dark"] .regalo-nav-link.is-active,
+html[data-theme="dark"] .regalo-nav-link.is-active {
+    color: var(--regalo-primary);
+}
+
+.regalo-nav-link.is-secondary.is-active {
+    background-color: var(--regalo-secondary-soft);
+    color: var(--regalo-secondary);
+}
+
+.regalo-nav-count {
+    margin-left: auto;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 0.12rem 0.52rem;
+    border-radius: 999px;
+    background-color: var(--regalo-surface);
+    color: var(--regalo-text-muted);
+}
+
+.regalo-nav-link.is-active .regalo-nav-count {
+    background-color: var(--regalo-primary);
+    color: var(--regalo-on-primary);
+}
+
+.regalo-nav-link.is-secondary.is-active .regalo-nav-count {
+    background-color: var(--regalo-secondary);
+    color: var(--regalo-on-secondary);
+}
+
+.regalo-sidebar-spacer {
+    flex: 1 1 auto;
+}
+
+.regalo-sidebar-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--regalo-border);
+}
+
+.regalo-user-pill {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--regalo-radius-md);
+    background-color: var(--regalo-surface);
+}
+
+.regalo-user-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background-color: var(--regalo-secondary);
+    color: var(--regalo-on-secondary);
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.regalo-user-name {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--regalo-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.regalo-theme-toggle,
+.regalo-signout-btn {
+    width: 100%;
+    justify-content: flex-start;
+    border-radius: var(--regalo-radius-md);
+    background-color: transparent;
+    border: 1px solid var(--regalo-border);
+    color: var(--regalo-text-muted);
+    font-weight: 600;
+    font-size: 0.86rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.regalo-theme-toggle:hover,
+.regalo-signout-btn:hover {
+    background-color: var(--regalo-hover-subtle);
+    color: var(--regalo-text);
+    border-color: var(--regalo-border-strong);
+}
+
+.regalo-theme-toggle-compact {
+    width: auto;
+    min-width: 38px;
+    padding: 0 0.5rem;
+}
+
+/* ==========================================================================
+   Buttons & Shared Controls
+   ========================================================================== */
+
+vaadin-button.regalo-primary-btn {
+    background-color: var(--regalo-primary);
+    color: var(--regalo-on-primary);
+    font-weight: 600;
+    border-radius: var(--regalo-radius-md);
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+vaadin-button.regalo-primary-btn:hover {
+    background-color: var(--regalo-primary-hover);
+    box-shadow: var(--regalo-primary-glow);
+    transform: translateY(-1px);
+}
+
+vaadin-button.regalo-outline-btn {
+    background-color: transparent;
+    color: var(--regalo-text);
+    border: 1px solid var(--regalo-border-strong);
+    font-weight: 600;
+    border-radius: var(--regalo-radius-md);
+    cursor: pointer;
+}
+
+vaadin-button.regalo-outline-btn:hover {
+    background-color: var(--regalo-hover-subtle);
+}
+
+vaadin-button.regalo-teal-soft-btn {
+    background-color: var(--regalo-secondary-tint);
+    color: var(--regalo-secondary);
+    font-weight: 600;
+    border-radius: var(--regalo-radius-sm);
+    cursor: pointer;
+}
+
+vaadin-button.regalo-teal-soft-btn:hover {
+    background-color: var(--regalo-secondary);
+    color: var(--regalo-on-secondary);
+}
+
+vaadin-button.regalo-danger-soft-btn {
+    background-color: var(--regalo-danger-soft-bg);
+    color: var(--regalo-danger-soft-text);
+    font-weight: 600;
+    border-radius: var(--regalo-radius-sm);
+    cursor: pointer;
+}
+
+vaadin-button.regalo-danger-soft-btn:hover {
+    background-color: var(--regalo-danger);
+    color: var(--regalo-on-danger);
+}
+
+vaadin-button.regalo-danger-btn {
+    background-color: var(--regalo-danger);
+    color: var(--regalo-on-danger);
+    font-weight: 600;
+    border-radius: var(--regalo-radius-md);
+    cursor: pointer;
+}
+
+vaadin-button.regalo-danger-btn:hover {
+    background-color: var(--regalo-danger-hover);
+}
+
+/* Pill Badges */
+.regalo-pill-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.68rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.25;
+}
+
+.regalo-pill-badge.is-accent {
+    background-color: var(--regalo-accent-tint);
+    color: #8A5D00;
+}
+
+html[theme~="dark"] .regalo-pill-badge.is-accent,
+html[data-theme="dark"] .regalo-pill-badge.is-accent {
+    color: var(--regalo-accent);
+}
+
+.regalo-pill-badge.is-teal {
+    background-color: var(--regalo-secondary-tint);
+    color: var(--regalo-secondary);
+}
+
+.regalo-pill-badge.is-coral {
+    background-color: var(--regalo-primary-tint);
+    color: var(--regalo-primary-hover);
+}
+
+html[theme~="dark"] .regalo-pill-badge.is-coral,
+html[data-theme="dark"] .regalo-pill-badge.is-coral {
+    color: var(--regalo-primary);
+}
+
+/* ==========================================================================
+   Main Workspace & Directory View
+   ========================================================================== */
+
+.regalo-workspace {
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 2rem 2.25rem 3.5rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+@media (max-width: 919px) {
+    .regalo-workspace {
+        padding: 1.25rem 1rem 2.5rem;
+    }
+}
+
+.regalo-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.regalo-topbar-greeting {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--regalo-text-muted);
+}
+
+.regalo-topbar-greeting strong {
+    color: var(--regalo-text);
+}
+
+.regalo-topbar-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.regalo-search-field {
+    min-width: 240px;
+}
+
+/* Welcome Hero */
+.regalo-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.85fr);
+    gap: 1.5rem;
+    align-items: center;
+    padding: 1.75rem 2rem;
+    border-radius: var(--regalo-radius-xl);
+    background: var(--regalo-hero-bg);
+    border: 1px solid var(--regalo-border);
+    box-shadow: var(--regalo-shadow-sm);
+}
+
+@media (max-width: 780px) {
+    .regalo-hero {
+        grid-template-columns: 1fr;
+        padding: 1.35rem 1.25rem;
+    }
+}
+
+.regalo-hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--regalo-primary-hover);
+    margin-bottom: 0.65rem;
+}
+
+html[theme~="dark"] .regalo-hero-eyebrow,
+html[data-theme="dark"] .regalo-hero-eyebrow {
+    color: var(--regalo-primary);
+}
+
+.regalo-hero-title {
+    margin: 0 0 0.5rem;
+    font-size: clamp(1.45rem, 2.2vw, 1.95rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: var(--regalo-text);
+}
+
+.regalo-hero-subtitle {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--regalo-text-muted);
+    line-height: 1.5;
+}
+
+.regalo-summary-card {
+    background-color: var(--regalo-surface-white);
+    border: 1px solid var(--regalo-border);
+    border-radius: var(--regalo-radius-lg);
+    padding: 1.25rem 1.35rem;
+    box-shadow: var(--regalo-shadow-xs);
+}
+
+.regalo-summary-heading {
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--regalo-text-muted);
+    margin-bottom: 0.85rem;
+}
+
+.regalo-summary-stats {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.regalo-summary-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    flex: 1;
+}
+
+.regalo-summary-num {
+    font-size: 1.85rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+}
+
+.regalo-summary-num.is-primary {
+    color: var(--regalo-primary);
+}
+
+.regalo-summary-num.is-secondary {
+    color: var(--regalo-secondary);
+}
+
+.regalo-summary-label {
+    font-size: 0.82rem;
+    color: var(--regalo-text-muted);
+    font-weight: 500;
+}
+
+.regalo-summary-divider {
+    width: 1px;
+    height: 40px;
+    background-color: var(--regalo-border);
+}
+
+/* Section Header & Toolbar */
+.regalo-section-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.regalo-section-title {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--regalo-text);
+}
+
+.regalo-section-subtitle {
+    margin: 0.2rem 0 0;
+    font-size: 0.9rem;
+    color: var(--regalo-text-muted);
+}
+
+.regalo-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+}
+
+.regalo-view-toggle {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.22rem;
+    border-radius: var(--regalo-radius-md);
+    background-color: var(--regalo-surface);
+    border: 1px solid var(--regalo-border);
+    gap: 0.2rem;
+}
+
+.regalo-view-btn {
+    min-width: 34px;
+    height: 32px;
+    padding: 0 0.5rem;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--regalo-text-muted);
+    cursor: pointer;
+}
+
+.regalo-view-btn.is-active {
+    background-color: var(--regalo-view-active-bg);
+    color: var(--regalo-text);
+    box-shadow: var(--regalo-shadow-xs);
+}
+
+/* 3-Column Card Grid */
+.regalo-wishlist-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+    gap: 1.35rem;
+}
+
+.regalo-wishlist-card {
+    background-color: var(--regalo-surface-white);
+    border: 1px solid var(--regalo-border);
+    border-radius: var(--regalo-radius-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--regalo-shadow-xs);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.regalo-wishlist-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--regalo-shadow-md);
+    border-color: var(--regalo-border-strong);
+}
+
+.regalo-card-mosaic {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.75rem 0.75rem 0;
+    cursor: pointer;
+}
+
+.regalo-mosaic-tile {
+    border-radius: var(--regalo-radius-md);
+    padding: 0.9rem 0.85rem;
+    min-height: 84px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.regalo-mosaic-tile.tone-coral {
+    background-color: var(--regalo-primary-tint);
+    color: var(--regalo-primary-hover);
+}
+
+.regalo-mosaic-tile.tone-marigold {
+    background-color: var(--regalo-accent-tint);
+    color: #8A5D00;
+}
+
+.regalo-mosaic-tile.tone-teal {
+    background-color: var(--regalo-secondary-tint);
+    color: var(--regalo-secondary);
+}
+
+html[theme~="dark"] .regalo-mosaic-tile.tone-coral,
+html[data-theme="dark"] .regalo-mosaic-tile.tone-coral {
+    color: var(--regalo-primary);
+}
+
+html[theme~="dark"] .regalo-mosaic-tile.tone-marigold,
+html[data-theme="dark"] .regalo-mosaic-tile.tone-marigold {
+    color: var(--regalo-accent);
+}
+
+.regalo-mosaic-tile vaadin-icon {
+    width: 17px;
+    height: 17px;
+}
+
+.regalo-mosaic-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--regalo-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.regalo-card-body {
+    padding: 1rem 1.15rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 0.55rem;
+}
+
+.regalo-card-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.regalo-card-title {
+    margin: 0.15rem 0 0;
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: var(--regalo-text);
+    cursor: pointer;
+    line-height: 1.3;
+}
+
+.regalo-card-title:hover {
+    color: var(--regalo-primary-hover);
+}
+
+.regalo-card-desc {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--regalo-text-muted);
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    flex: 1;
+}
+
+.regalo-card-footer {
+    margin-top: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--regalo-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.regalo-card-count {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--regalo-text-muted);
+}
+
+.regalo-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+/* Surface Panel & Grid */
+.regalo-surface-panel {
+    background-color: var(--regalo-surface-white);
+    border: 1px solid var(--regalo-border);
+    border-radius: var(--regalo-radius-lg);
+    padding: 0.75rem;
+    box-shadow: var(--regalo-shadow-xs);
+}
+
+vaadin-grid.regalo-grid {
+    border: none;
+    background-color: transparent;
+}
+
+/* Empty State */
+.regalo-empty-state {
+    background-color: var(--regalo-surface-white);
+    border: 1px dashed var(--regalo-border-strong);
+    border-radius: var(--regalo-radius-xl);
+    padding: 3rem 1.5rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.regalo-empty-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background-color: var(--regalo-primary-tint);
+    color: var(--regalo-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.35rem;
+}
+
+.regalo-empty-icon vaadin-icon {
+    width: 26px;
+    height: 26px;
+}
+
+/* ==========================================================================
+   Wishlist Detail View
+   ========================================================================== */
+
+.regalo-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--regalo-text-muted);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.regalo-back-link:hover {
+    color: var(--regalo-primary-hover);
+    text-decoration: none;
+}
+
+.regalo-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.regalo-inline-rename {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.regalo-star-btn {
+    background: transparent;
+    color: var(--regalo-text-subtle);
+    min-width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    cursor: pointer;
+}
+
+.regalo-star-btn:hover {
+    background-color: var(--regalo-accent-tint);
+    color: #B87B00;
+}
+
+.regalo-star-btn.is-starred {
+    color: #E3A008;
+    background-color: var(--regalo-accent-tint);
+}
+
+html[theme~="dark"] .regalo-star-btn.is-starred,
+html[data-theme="dark"] .regalo-star-btn.is-starred {
+    color: var(--regalo-accent);
+}
+
+.regalo-external-link {
+    color: var(--regalo-secondary);
+    font-weight: 600;
+    text-decoration: none;
+    word-break: break-word;
+}
+
+.regalo-external-link:hover {
+    color: var(--regalo-secondary-hover);
+    text-decoration: underline;
+}
+
+/* ==========================================================================
+   Auth / Login View
+   ========================================================================== */
+
+.regalo-auth-page {
+    min-height: 100vh;
+    width: 100%;
+    background: var(--regalo-bg);
+    display: flex;
+    flex-direction: column;
+}
+
+.regalo-auth-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.15rem 2rem;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+
+.regalo-auth-main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem 1.25rem 3rem;
+}
+
+.regalo-auth-card {
+    width: 100%;
+    max-width: 440px;
+    background-color: var(--regalo-surface-white);
+    border: 1px solid var(--regalo-border);
+    border-radius: var(--regalo-radius-xl);
+    padding: 2.25rem 2rem;
+    box-shadow: var(--regalo-shadow-md);
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+    box-sizing: border-box;
+}
+
+.regalo-auth-header {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.regalo-auth-title {
+    margin: 0;
+    font-size: 1.55rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--regalo-text);
+}
+
+.regalo-auth-subtitle {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--regalo-text-muted);
+}
+
+.regalo-alert {
+    padding: 0.75rem 0.95rem;
+    border-radius: var(--regalo-radius-md);
+    font-size: 0.85rem;
+    line-height: 1.45;
+    border: 1px solid transparent;
+}
+
+.regalo-alert-danger {
+    background-color: var(--regalo-danger-soft-bg);
+    color: var(--regalo-danger-soft-text);
+    border-color: rgba(201, 59, 75, 0.25);
+}
+
+.regalo-alert-teal {
+    background-color: var(--regalo-secondary-tint);
+    color: var(--regalo-secondary);
+    border-color: rgba(26, 147, 111, 0.25);
+}
+
+.regalo-alert-marigold {
+    background-color: var(--regalo-accent-tint);
+    color: #8A5D00;
+    border-color: rgba(255, 209, 102, 0.45);
+}
+
+html[theme~="dark"] .regalo-alert-marigold,
+html[data-theme="dark"] .regalo-alert-marigold {
+    color: var(--regalo-accent);
+}
+
+.regalo-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--regalo-text-subtle);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.regalo-divider::before,
+.regalo-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background-color: var(--regalo-border);
+}
+
+.regalo-oauth-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.regalo-oauth-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    padding: 0.7rem 1rem;
+    border-radius: var(--regalo-radius-md);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.regalo-auth-switch-row {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin-top: 0.15rem;
+}
+
+.regalo-auth-switch-btn {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--regalo-secondary);
+    cursor: pointer;
+}
+
+.regalo-auth-switch-btn:hover {
+    color: var(--regalo-secondary-hover);
+}
+
+.regalo-oauth-btn:hover {
+    transform: translateY(-1px);
+    text-decoration: none;
+}
+
+.regalo-oauth-google {
+    background-color: var(--regalo-surface-white);
+    color: var(--regalo-text);
+    border: 1px solid var(--regalo-border-strong);
+}
+
+.regalo-oauth-apple {
+    background-color: #111111;
+    color: #FFFFFF;
+    border: 1px solid #111111;
+}
+
+html[theme~="dark"] .regalo-oauth-apple,
+html[data-theme="dark"] .regalo-oauth-apple {
+    background-color: #F5F3EF;
+    color: #181920;
+    border-color: #F5F3EF;
+}
+
+.regalo-oauth-facebook {
+    background-color: #1877F2;
+    color: #FFFFFF;
+    border: 1px solid #1877F2;
+}
