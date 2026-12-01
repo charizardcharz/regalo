@@ -11,6 +11,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import net.arcatanium.regalo.config.RegaloAuthProperties;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -18,7 +19,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -71,15 +71,15 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     private String extractApiKey(HttpServletRequest request) {
         String headerKey = request.getHeader(API_KEY_HEADER);
-        if (StringUtils.hasText(headerKey)) {
+        if (StringUtils.isNotBlank(headerKey)) {
             return headerKey.trim();
         }
 
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (StringUtils.hasText(authorization)
+        if (StringUtils.isNotBlank(authorization)
                 && authorization.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
             String token = authorization.substring(BEARER_PREFIX.length()).trim();
-            if (StringUtils.hasText(token)) {
+            if (StringUtils.isNotBlank(token)) {
                 return token;
             }
         }

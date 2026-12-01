@@ -7,8 +7,8 @@
 package net.arcatanium.regalo.config;
 
 import lombok.Data;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +36,7 @@ public class RegaloAuthProperties {
             return List.of();
         }
         return apiKeys.stream()
-                .filter(StringUtils::hasText)
+                .filter(StringUtils::isNotBlank)
                 .map(String::trim)
                 .distinct()
                 .toList();

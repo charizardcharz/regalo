@@ -6,14 +6,16 @@
 
 package net.arcatanium.regalo.security;
 
+import net.arcatanium.regalo.model.User;
 import net.arcatanium.regalo.model.jpa.UserEntity;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.util.StringUtils;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 public class RegaloUserPrincipal implements UserDetails, RegaloAuthenticatedPrincipal {
@@ -29,36 +31,62 @@ public class RegaloUserPrincipal implements UserDetails, RegaloAuthenticatedPrin
     public RegaloUserPrincipal(UserEntity entity) {
         this.userId = entity.getUserId();
         this.email = entity.getEmail();
-        this.username = StringUtils.hasText(entity.getUsername()) ? entity.getUsername() : entity.getEmail();
+        this.username = StringUtils.isNotBlank(entity.getUsername()) ? entity.getUsername() : entity.getEmail();
         this.preferredName = resolvePreferredName(entity);
         this.passwordHash = entity.getPasswordHash();
         this.enabled = !Boolean.FALSE.equals(entity.getEnabled());
+        this.authorities = resolveAuthorities(entity.getRole());
+    }
 
-        String normalizedRole = StringUtils.hasText(entity.getRole())
-                ? entity.getRole().trim().toUpperCase()
+    public static List<GrantedAuthority> resolveAuthorities(String role) {
+        String normalizedRole = StringUtils.isNotBlank(role)
+                ? role.trim().toUpperCase(Locale.ROOT)
                 : "USER";
         if (!normalizedRole.startsWith("ROLE_")) {
             normalizedRole = "ROLE_" + normalizedRole;
         }
-        this.authorities = "ROLE_ADMIN".equals(normalizedRole)
+        return "ROLE_ADMIN".equals(normalizedRole)
                 ? List.of(new SimpleGrantedAuthority("ROLE_ADMIN"), new SimpleGrantedAuthority("ROLE_USER"))
                 : List.of(new SimpleGrantedAuthority(normalizedRole));
     }
 
     public static String resolvePreferredName(UserEntity entity) {
-        if (StringUtils.hasText(entity.getPreferredName())) {
-            return entity.getPreferredName().trim();
+        return resolvePreferredName(
+                entity.getPreferredName(),
+                entity.getFirstName(),
+                entity.getDisplayName(),
+                entity.getEmail(),
+                entity.getUsername());
+    }
+
+    public static String resolvePreferredName(User user) {
+        return resolvePreferredName(
+                user.getPreferredName(),
+                user.getFirstName(),
+                user.getDisplayName(),
+                user.getEmail(),
+                user.getUsername());
+    }
+
+    private static String resolvePreferredName(
+            String preferredName,
+            String firstName,
+            String displayName,
+            String email,
+            String username) {
+        if (StringUtils.isNotBlank(preferredName)) {
+            return preferredName.trim();
         }
-        if (StringUtils.hasText(entity.getFirstName())) {
-            return entity.getFirstName().trim();
+        if (StringUtils.isNotBlank(firstName)) {
+            return firstName.trim();
         }
-        if (StringUtils.hasText(entity.getDisplayName())) {
-            return entity.getDisplayName().trim();
+        if (StringUtils.isNotBlank(displayName)) {
+            return displayName.trim();
         }
-        if (StringUtils.hasText(entity.getEmail())) {
-            return entity.getEmail().trim();
+        if (StringUtils.isNotBlank(email)) {
+            return email.trim();
         }
-        return entity.getUsername();
+        return username;
     }
 
     @Override

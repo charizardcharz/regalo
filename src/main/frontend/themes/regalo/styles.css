@@ -1126,6 +1126,7 @@ html[data-theme="dark"] .regalo-alert-marigold {
     gap: 0.65rem;
     padding: 0.7rem 1rem;
     border-radius: var(--regalo-radius-md);
+    font-family: inherit;
     font-size: 0.9rem;
     font-weight: 600;
     text-decoration: none;

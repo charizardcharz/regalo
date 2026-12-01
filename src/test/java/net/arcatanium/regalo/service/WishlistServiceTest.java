@@ -217,4 +217,56 @@ class WishlistServiceTest {
             wishlistService.deleteWishlistById(wishlistId);
         }
     }
+
+    @Test
+    void testStarredItemPersistsAcrossMoveUpdateAndDelete() {
+        WishlistEntity entity = wishlistService.createNewWishlist("Star Test");
+        String wishlistId = entity.getWishlistId().toString();
+
+        try {
+            wishlistService.addWishlistItem(wishlistId, WishlistItem.builder().name("A").build());
+            wishlistService.addWishlistItem(wishlistId, WishlistItem.builder().name("B").build());
+            wishlistService.addWishlistItem(wishlistId, WishlistItem.builder().name("C").build());
+
+            Integer versionBeforeStar = wishlistService.getWishlistById(wishlistId).orElseThrow().getVersion();
+
+            // Star item 3 (C)
+            WishlistItem starred = wishlistService.toggleWishlistItemStar(wishlistId, 3).orElseThrow();
+            assertTrue(Boolean.TRUE.equals(starred.getStarred()));
+            assertEquals(versionBeforeStar + 1,
+                    wishlistService.getWishlistById(wishlistId).orElseThrow().getVersion());
+
+            // Move C up to position 2 -> star follows C to position 2
+            assertTrue(wishlistService.moveWishlistItem(wishlistId, 3, MoveDirection.UP));
+            List<WishlistItem> afterMove = wishlistService.getWishlistById(wishlistId).orElseThrow().getWishlistItems();
+            assertEquals(List.of("A", "C", "B"), afterMove.stream().map(WishlistItem::getName).toList());
+            assertFalse(Boolean.TRUE.equals(afterMove.get(0).getStarred()));
+            assertTrue(Boolean.TRUE.equals(afterMove.get(1).getStarred()));
+            assertFalse(Boolean.TRUE.equals(afterMove.get(2).getStarred()));
+
+            // Updating item C without specifying starred preserves the star
+            wishlistService.updateWishlistItem(wishlistId, 2, WishlistItem.builder()
+                    .name("C Updated")
+                    .description("Still starred")
+                    .build());
+            WishlistItem updatedC = wishlistService.getWishlistById(wishlistId).orElseThrow().getWishlistItems().get(1);
+            assertEquals("C Updated", updatedC.getName());
+            assertTrue(Boolean.TRUE.equals(updatedC.getStarred()));
+
+            // Deleting item 1 (A) shifts C to position 1 while keeping its star
+            assertTrue(wishlistService.deleteWishlistItemByKey(wishlistId, 1));
+            List<WishlistItem> afterDelete = wishlistService.getWishlistById(wishlistId).orElseThrow().getWishlistItems();
+            assertEquals(2, afterDelete.size());
+            assertEquals("C Updated", afterDelete.get(0).getName());
+            assertTrue(Boolean.TRUE.equals(afterDelete.get(0).getStarred()));
+            assertEquals("B", afterDelete.get(1).getName());
+            assertFalse(Boolean.TRUE.equals(afterDelete.get(1).getStarred()));
+
+            // Toggling star off persists false
+            WishlistItem unstarred = wishlistService.toggleWishlistItemStar(wishlistId, 1).orElseThrow();
+            assertFalse(Boolean.TRUE.equals(unstarred.getStarred()));
+        } finally {
+            wishlistService.deleteWishlistById(wishlistId);
+        }
+    }
 }

@@ -6,11 +6,12 @@
 
 package net.arcatanium.regalo.security;
 
-import net.arcatanium.regalo.model.jpa.UserEntity;
+import net.arcatanium.regalo.model.User;
 import net.arcatanium.regalo.service.LocalUserService;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 
@@ -26,11 +27,18 @@ public class RegaloOAuth2UserService extends DefaultOAuth2UserService {
     @Override
     public OAuth2User loadUser(OAuth2UserRequest userRequest) throws OAuth2AuthenticationException {
         OAuth2User oauth2User = super.loadUser(userRequest);
-        OAuthAttributeExtractor.OAuthProfile profile = OAuthAttributeExtractor.extract(oauth2User.getAttributes());
-        UserEntity user = localUserService.findOrCreateOAuthUser(
+        String registrationId = userRequest.getClientRegistration().getRegistrationId();
+        OAuthAttributeExtractor.OAuthProfile profile =
+                OAuthAttributeExtractor.extract(oauth2User.getAttributes(), registrationId);
+        User user = localUserService.findOrCreateOAuthUser(
                 profile.email(),
+                profile.emailVerified(),
                 profile.firstName(),
                 profile.lastName());
+        if (Boolean.FALSE.equals(user.getEnabled())) {
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error("account_disabled", "This account has been disabled", null));
+        }
         return new RegaloOAuth2User(oauth2User, user);
     }
 }

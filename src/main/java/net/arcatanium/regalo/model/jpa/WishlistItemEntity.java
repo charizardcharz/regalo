@@ -51,5 +51,8 @@ public class WishlistItemEntity extends BaseEntity{
     @Column(name = "URL", length = 2048)
     private String url;
 
+    @Column(name = "STARRED")
+    private Boolean starred;
+
 
 }

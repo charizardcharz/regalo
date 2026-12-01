@@ -135,10 +135,22 @@ class SecurityAndApiKeyTests {
     }
 
     @Test
-    void defaultOAuthProvidersReportUnconfigured() {
+    void defaultOAuthProvidersReportUnconfiguredAndDoNotRedirectExternally() throws Exception {
         assertTrue(authService.isAuthEnabled());
         assertFalse(authService.isGoogleConfigured());
         assertFalse(authService.isAppleConfigured());
         assertFalse(authService.isFacebookConfigured());
+
+        for (String provider : new String[]{"google", "apple", "facebook"}) {
+            HttpResponse<String> response = httpClient.send(
+                    HttpRequest.newBuilder(uri("/oauth2/authorization/" + provider)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+
+            String location = response.headers().firstValue(HttpHeaders.LOCATION).orElse("");
+            assertFalse(location.contains("not-configured"),
+                    "Unconfigured provider " + provider + " should not redirect with placeholder client_id, got: " + location);
+            assertFalse(location.startsWith("https://"),
+                    "Unconfigured provider " + provider + " should not redirect externally, got: " + location);
+        }
     }
 }

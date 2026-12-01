@@ -17,6 +17,7 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.Header;
 import com.vaadin.flow.component.html.Main;
+import com.vaadin.flow.component.html.NativeButton;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -30,11 +31,10 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import net.arcatanium.regalo.service.AuthService;
-import net.arcatanium.regalo.service.AuthService.LocalAccountLookupStatus;
 import net.arcatanium.regalo.ui.RegaloBrandComponent;
 import net.arcatanium.regalo.ui.ThemeToggleSupport;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -186,7 +186,7 @@ public class LoginView extends Div implements BeforeEnterObserver {
         if (authService.isLocalRegistrationEnabled()) {
             Button goToSignUpBtn = new Button("New to Regalo? Sign up!", e -> {
                 clearAlert();
-                switchToSignUp(signInEmailField.getValue(), signInPasswordField.getValue(), false);
+                switchToSignUp(signInEmailField.getValue(), signInPasswordField.getValue());
             });
             goToSignUpBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_SMALL);
             goToSignUpBtn.addClassName("regalo-auth-switch-btn");
@@ -261,30 +261,13 @@ public class LoginView extends Div implements BeforeEnterObserver {
         String email = signInEmailField.getValue() != null ? signInEmailField.getValue().trim() : "";
         String password = signInPasswordField.getValue() != null ? signInPasswordField.getValue() : "";
 
-        if (!StringUtils.hasText(email)) {
+        if (StringUtils.isBlank(email)) {
             showAlert("Please enter your email address.", "regalo-alert-danger");
             signInEmailField.focus();
             return;
         }
 
-        LocalAccountLookupStatus status = authService.lookupAccount(email);
-        if (status == LocalAccountLookupStatus.NOT_FOUND) {
-            if (authService.isLocalRegistrationEnabled()) {
-                switchToSignUp(email, password, true);
-                return;
-            }
-            showAlert("Invalid email or password.", "regalo-alert-danger");
-            return;
-        }
-
-        if (status == LocalAccountLookupStatus.OAUTH_ONLY_ACCOUNT) {
-            showAlert(
-                    "An account for that email is registered via OAuth. Please sign in using Google, Apple, or Meta / Facebook below.",
-                    "regalo-alert-marigold");
-            return;
-        }
-
-        if (!StringUtils.hasText(password)) {
+        if (StringUtils.isBlank(password)) {
             showAlert("Please enter your password.", "regalo-alert-danger");
             signInPasswordField.focus();
             return;
@@ -294,7 +277,9 @@ public class LoginView extends Div implements BeforeEnterObserver {
             String target = authService.authenticateLocal(email, password);
             UI.getCurrent().getPage().setLocation(target);
         } catch (AuthenticationException | IllegalStateException ex) {
-            showAlert("Invalid email or password.", "regalo-alert-danger");
+            showAlert(
+                    "Invalid email or password. If you signed up with Google, Apple, or Meta / Facebook, use the buttons below.",
+                    "regalo-alert-danger");
             signInPasswordField.clear();
             signInPasswordField.focus();
         }
@@ -315,25 +300,19 @@ public class LoginView extends Div implements BeforeEnterObserver {
         }
     }
 
-    private void switchToSignUp(String prefillEmail, String prefillPassword, boolean autoTriggered) {
+    private void switchToSignUp(String prefillEmail, String prefillPassword) {
         signInForm.setVisible(false);
         signUpForm.setVisible(true);
 
-        if (StringUtils.hasText(prefillEmail) && prefillEmail.contains("@")) {
+        if (StringUtils.isNotBlank(prefillEmail) && prefillEmail.contains("@")) {
             signUpEmailField.setValue(prefillEmail.trim());
         } else {
             signUpEmailField.clear();
         }
-        if (StringUtils.hasText(prefillPassword)) {
+        if (StringUtils.isNotBlank(prefillPassword)) {
             signUpPasswordField.setValue(prefillPassword);
         }
 
-        if (autoTriggered) {
-            showAlert(
-                    "We didn't find an existing account for \"" + prefillEmail.trim()
-                            + "\". Finish signing up below!",
-                    "regalo-alert-teal");
-        }
         firstNameField.focus();
     }
 
@@ -390,11 +369,11 @@ public class LoginView extends Div implements BeforeEnterObserver {
             return anchor;
         }
 
-        Div button = new Div(new Html(svgMarkup.trim()), new Span(label));
+        NativeButton button = new NativeButton();
+        button.getElement().setAttribute("type", "button");
+        button.add(new Html(svgMarkup.trim()), new Span(label));
         button.addClassName("regalo-oauth-btn");
         button.addClassName(providerClass);
-        button.getElement().setAttribute("role", "button");
-        button.getElement().setAttribute("tabindex", "0");
         button.addClickListener(e -> showAlert(unconfiguredMessage, "regalo-alert-marigold"));
         return button;
     }

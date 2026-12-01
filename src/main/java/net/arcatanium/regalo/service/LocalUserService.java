@@ -8,18 +8,22 @@ package net.arcatanium.regalo.service;
 
 import lombok.extern.slf4j.Slf4j;
 import net.arcatanium.regalo.config.RegaloAuthProperties;
+import net.arcatanium.regalo.mapper.UserMapper;
+import net.arcatanium.regalo.model.User;
 import net.arcatanium.regalo.model.jpa.UserEntity;
 import net.arcatanium.regalo.repository.UserRepository;
 import net.arcatanium.regalo.security.RegaloUserPrincipal;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -35,19 +39,26 @@ public class LocalUserService implements UserDetailsService, ApplicationRunner {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final RegaloAuthProperties authProperties;
+    private final UserMapper userMapper;
 
     public LocalUserService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            RegaloAuthProperties authProperties) {
+            RegaloAuthProperties authProperties,
+            UserMapper userMapper) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authProperties = authProperties;
+        this.userMapper = userMapper;
     }
 
     @Transactional(readOnly = true)
-    public Optional<UserEntity> findByEmailOrUsername(String identifier) {
-        if (!StringUtils.hasText(identifier)) {
+    public Optional<User> findByEmailOrUsername(String identifier) {
+        return findEntityByEmailOrUsername(identifier).map(userMapper::entityToProfile);
+    }
+
+    private Optional<UserEntity> findEntityByEmailOrUsername(String identifier) {
+        if (StringUtils.isBlank(identifier)) {
             return Optional.empty();
         }
         String normalized = identifier.trim().toLowerCase(Locale.ROOT);
@@ -61,19 +72,19 @@ public class LocalUserService implements UserDetailsService, ApplicationRunner {
         if (!authProperties.getLocal().isEnabled()) {
             throw new UsernameNotFoundException("Local authentication is disabled");
         }
-        if (!StringUtils.hasText(identifier)) {
+        if (StringUtils.isBlank(identifier)) {
             throw new UsernameNotFoundException("Email or username is required");
         }
 
-        UserEntity user = findByEmailOrUsername(identifier)
-                .filter(entity -> StringUtils.hasText(entity.getPasswordHash()))
+        UserEntity user = findEntityByEmailOrUsername(identifier)
+                .filter(entity -> StringUtils.isNotBlank(entity.getPasswordHash()))
                 .orElseThrow(() -> new UsernameNotFoundException("Invalid email or password"));
 
         return new RegaloUserPrincipal(user);
     }
 
     @Transactional
-    public UserEntity registerUser(
+    public User registerUser(
             String firstName,
             String lastName,
             String preferredName,
@@ -86,27 +97,27 @@ public class LocalUserService implements UserDetailsService, ApplicationRunner {
     }
 
     @Transactional
-    public UserEntity createLocalUser(
+    public User createLocalUser(
             String firstName,
             String lastName,
             String preferredName,
             String email,
             String rawPassword,
             String role) {
-        if (!StringUtils.hasText(firstName)) {
+        if (StringUtils.isBlank(firstName)) {
             throw new IllegalArgumentException("First name is required");
         }
-        if (!StringUtils.hasText(lastName)) {
+        if (StringUtils.isBlank(lastName)) {
             throw new IllegalArgumentException("Last name is required");
         }
-        if (!StringUtils.hasText(email)) {
+        if (StringUtils.isBlank(email)) {
             throw new IllegalArgumentException("Email address is required");
         }
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
         if (normalizedEmail.length() > 255 || !EMAIL_PATTERN.matcher(normalizedEmail).matches()) {
             throw new IllegalArgumentException("Please enter a valid email address");
         }
-        if (!StringUtils.hasText(rawPassword) || rawPassword.length() < MIN_PASSWORD_LENGTH) {
+        if (StringUtils.isBlank(rawPassword) || rawPassword.length() < MIN_PASSWORD_LENGTH) {
             throw new IllegalArgumentException("Password must be at least " + MIN_PASSWORD_LENGTH + " characters");
         }
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)
@@ -116,7 +127,7 @@ public class LocalUserService implements UserDetailsService, ApplicationRunner {
 
         String trimmedFirst = firstName.trim();
         String trimmedLast = lastName.trim();
-        String resolvedPreferred = StringUtils.hasText(preferredName) ? preferredName.trim() : trimmedFirst;
+        String resolvedPreferred = StringUtils.isNotBlank(preferredName) ? preferredName.trim() : trimmedFirst;
 
         UserEntity entity = UserEntity.builder()
                 .email(normalizedEmail)
@@ -126,26 +137,31 @@ public class LocalUserService implements UserDetailsService, ApplicationRunner {
                 .preferredName(resolvedPreferred)
                 .displayName(resolvedPreferred)
                 .passwordHash(passwordEncoder.encode(rawPassword))
-                .role(StringUtils.hasText(role) ? role.trim().toUpperCase(Locale.ROOT) : "USER")
+                .role(StringUtils.isNotBlank(role) ? role.trim().toUpperCase(Locale.ROOT) : "USER")
                 .enabled(true)
                 .build();
 
-        return userRepository.saveAndFlush(entity);
+        return userMapper.entityToProfile(userRepository.saveAndFlush(entity));
     }
 
     /**
-     * Ties OAuth2/OIDC sign-in to the user's email address. If the user already exists
+     * Ties OAuth2/OIDC sign-in to the user's verified email address. If the user already exists
      * (whether created locally or via another OAuth provider), their existing preferred name
      * is preserved; if signing up for the first time via OAuth, their First Name is used as
      * their Preferred Name.
      */
     @Transactional
-    public UserEntity findOrCreateOAuthUser(String email, String firstName, String lastName) {
-        String normalizedEmail = StringUtils.hasText(email) ? email.trim().toLowerCase(Locale.ROOT) : null;
-        String resolvedFirst = StringUtils.hasText(firstName)
+    public User findOrCreateOAuthUser(String email, boolean emailVerified, String firstName, String lastName) {
+        String normalizedEmail = StringUtils.isNotBlank(email) ? email.trim().toLowerCase(Locale.ROOT) : null;
+        if (normalizedEmail != null && !emailVerified) {
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error("unverified_email", "Email address from OAuth provider is not verified", null));
+        }
+
+        String resolvedFirst = StringUtils.isNotBlank(firstName)
                 ? firstName.trim()
                 : deriveFirstNameFromEmail(normalizedEmail);
-        String resolvedLast = StringUtils.hasText(lastName) ? lastName.trim() : "";
+        String resolvedLast = StringUtils.isNotBlank(lastName) ? lastName.trim() : "";
 
         Optional<UserEntity> existingOpt = normalizedEmail != null
                 ? userRepository.findByEmailIgnoreCase(normalizedEmail)
@@ -154,25 +170,30 @@ public class LocalUserService implements UserDetailsService, ApplicationRunner {
 
         if (existingOpt.isPresent()) {
             UserEntity existing = existingOpt.get();
+            if (Boolean.FALSE.equals(existing.getEnabled())) {
+                throw new OAuth2AuthenticationException(
+                        new OAuth2Error("account_disabled", "This account has been disabled", null));
+            }
             boolean changed = false;
-            if (!StringUtils.hasText(existing.getEmail()) && normalizedEmail != null) {
+            if (StringUtils.isBlank(existing.getEmail()) && normalizedEmail != null) {
                 existing.setEmail(normalizedEmail);
                 changed = true;
             }
-            if (!StringUtils.hasText(existing.getFirstName()) && StringUtils.hasText(resolvedFirst)) {
+            if (StringUtils.isBlank(existing.getFirstName()) && StringUtils.isNotBlank(resolvedFirst)) {
                 existing.setFirstName(resolvedFirst);
                 changed = true;
             }
-            if (!StringUtils.hasText(existing.getLastName()) && StringUtils.hasText(resolvedLast)) {
+            if (StringUtils.isBlank(existing.getLastName()) && StringUtils.isNotBlank(resolvedLast)) {
                 existing.setLastName(resolvedLast);
                 changed = true;
             }
-            if (!StringUtils.hasText(existing.getPreferredName()) && StringUtils.hasText(resolvedFirst)) {
+            if (StringUtils.isBlank(existing.getPreferredName()) && StringUtils.isNotBlank(resolvedFirst)) {
                 existing.setPreferredName(resolvedFirst);
                 existing.setDisplayName(resolvedFirst);
                 changed = true;
             }
-            return changed ? userRepository.saveAndFlush(existing) : existing;
+            UserEntity saved = changed ? userRepository.saveAndFlush(existing) : existing;
+            return userMapper.entityToProfile(saved);
         }
 
         UserEntity created = UserEntity.builder()
@@ -186,7 +207,7 @@ public class LocalUserService implements UserDetailsService, ApplicationRunner {
                 .enabled(true)
                 .build();
 
-        return userRepository.saveAndFlush(created);
+        return userMapper.entityToProfile(userRepository.saveAndFlush(created));
     }
 
     @Transactional(readOnly = true)
@@ -206,7 +227,7 @@ public class LocalUserService implements UserDetailsService, ApplicationRunner {
         if (!local.isEnabled()) {
             return;
         }
-        if (!StringUtils.hasText(local.getBootstrapUsername()) || !StringUtils.hasText(local.getBootstrapPassword())) {
+        if (StringUtils.isBlank(local.getBootstrapUsername()) || StringUtils.isBlank(local.getBootstrapPassword())) {
             return;
         }
 
@@ -217,7 +238,7 @@ public class LocalUserService implements UserDetailsService, ApplicationRunner {
             return;
         }
 
-        String displayName = StringUtils.hasText(local.getBootstrapDisplayName())
+        String displayName = StringUtils.isNotBlank(local.getBootstrapDisplayName())
                 ? local.getBootstrapDisplayName().trim()
                 : normalized;
 
@@ -238,7 +259,7 @@ public class LocalUserService implements UserDetailsService, ApplicationRunner {
     }
 
     private String deriveFirstNameFromEmail(String email) {
-        if (!StringUtils.hasText(email)) {
+        if (StringUtils.isBlank(email)) {
             return "Friend";
         }
         int atIdx = email.indexOf('@');

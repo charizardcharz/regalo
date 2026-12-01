@@ -39,8 +39,8 @@ import net.arcatanium.regalo.model.WishlistItem;
 import net.arcatanium.regalo.model.jpa.WishlistEntity;
 import net.arcatanium.regalo.service.AuthService;
 import net.arcatanium.regalo.service.WishlistService;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.OptimisticLockingFailureException;
-import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -88,7 +88,7 @@ public class WishlistDirectoryView extends Div implements BeforeEnterObserver {
         greeting.addClassName("regalo-topbar-greeting");
         String currentUser = authService.getCurrentUserName();
         greeting.add(new Span("Your happy little corner"));
-        if (StringUtils.hasText(currentUser)) {
+        if (StringUtils.isNotBlank(currentUser)) {
             greeting.add(new Span(", "));
             Span userStrong = new Span(currentUser);
             userStrong.getStyle().set("font-weight", "700");
@@ -323,10 +323,10 @@ public class WishlistDirectoryView extends Div implements BeforeEnterObserver {
         card.addClassName("regalo-wishlist-card");
 
         // 2-Tile Preview Mosaic
-        String firstLabel = count >= 1 && StringUtils.hasText(items.get(0).getName())
+        String firstLabel = count >= 1 && StringUtils.isNotBlank(items.get(0).getName())
                 ? items.get(0).getName()
                 : "First wish";
-        String secondLabel = count >= 2 && StringUtils.hasText(items.get(1).getName())
+        String secondLabel = count >= 2 && StringUtils.isNotBlank(items.get(1).getName())
                 ? items.get(1).getName()
                 : (count == 1 ? "Add another wish" : "Room to dream");
 
@@ -348,11 +348,11 @@ public class WishlistDirectoryView extends Div implements BeforeEnterObserver {
         metaRow.addClassName("regalo-card-meta-row");
         metaRow.add(createStatusBadge(count));
 
-        H3 cardTitle = new H3(StringUtils.hasText(wishlist.getName()) ? wishlist.getName() : "Untitled Wishlist");
+        H3 cardTitle = new H3(StringUtils.isNotBlank(wishlist.getName()) ? wishlist.getName() : "Untitled Wishlist");
         cardTitle.addClassName("regalo-card-title");
         cardTitle.addClickListener(e -> openWishlist(wishlist.getId()));
 
-        String previewDesc = count >= 1 && StringUtils.hasText(items.get(0).getDescription())
+        String previewDesc = count >= 1 && StringUtils.isNotBlank(items.get(0).getDescription())
                 ? items.get(0).getDescription()
                 : "Curated gift ideas ready whenever the occasion arrives.";
         Paragraph desc = new Paragraph(previewDesc);
@@ -423,7 +423,7 @@ public class WishlistDirectoryView extends Div implements BeforeEnterObserver {
         grid.setAllRowsVisible(true);
 
         grid.addComponentColumn(wishlist -> {
-            Span link = new Span(StringUtils.hasText(wishlist.getName()) ? wishlist.getName() : "Untitled Wishlist");
+            Span link = new Span(StringUtils.isNotBlank(wishlist.getName()) ? wishlist.getName() : "Untitled Wishlist");
             link.getStyle().set("font-weight", "600");
             link.getStyle().set("cursor", "pointer");
             link.addClickListener(e -> openWishlist(wishlist.getId()));
@@ -529,7 +529,7 @@ public class WishlistDirectoryView extends Div implements BeforeEnterObserver {
         cancelBtn.addClassName("regalo-outline-btn");
 
         Button createBtn = new Button("Create Wishlist", e -> {
-            if (!StringUtils.hasText(nameField.getValue())) {
+            if (StringUtils.isBlank(nameField.getValue())) {
                 nameField.setInvalid(true);
                 nameField.setErrorMessage("Please enter a wishlist name");
                 return;
@@ -537,9 +537,9 @@ public class WishlistDirectoryView extends Div implements BeforeEnterObserver {
             WishlistEntity created = wishlistService.createNewWishlist(nameField.getValue());
             dialog.close();
             MainLayout mainLayout = findAncestor(MainLayout.class);
-        if (mainLayout != null) {
-            mainLayout.refreshNavSummary();
-        }
+            if (mainLayout != null) {
+                mainLayout.refreshNavSummary();
+            }
             openWishlist(created.getWishlistId().toString());
         });
         createBtn.addClassName("regalo-primary-btn");
@@ -568,7 +568,7 @@ public class WishlistDirectoryView extends Div implements BeforeEnterObserver {
         cancelBtn.addClassName("regalo-outline-btn");
 
         Button saveBtn = new Button("Save Name", e -> {
-            if (!StringUtils.hasText(nameField.getValue())) {
+            if (StringUtils.isBlank(nameField.getValue())) {
                 nameField.setInvalid(true);
                 nameField.setErrorMessage("Please enter a wishlist name");
                 return;
@@ -604,7 +604,7 @@ public class WishlistDirectoryView extends Div implements BeforeEnterObserver {
         Paragraph body = new Paragraph();
         body.getStyle().set("margin", "0");
         body.add(new Span("Are you sure you want to delete "));
-        Span nameStrong = new Span(StringUtils.hasText(wishlist.getName()) ? wishlist.getName() : "this wishlist");
+        Span nameStrong = new Span(StringUtils.isNotBlank(wishlist.getName()) ? wishlist.getName() : "this wishlist");
         nameStrong.getStyle().set("font-weight", "700");
         body.add(nameStrong);
         body.add(new Span("? All saved wishes in it will be removed. This action cannot be undone."));

@@ -6,16 +6,16 @@
 
 package net.arcatanium.regalo;
 
+import net.arcatanium.regalo.model.User;
 import net.arcatanium.regalo.model.jpa.UserEntity;
 import net.arcatanium.regalo.repository.UserRepository;
 import net.arcatanium.regalo.security.RegaloUserPrincipal;
-import net.arcatanium.regalo.service.AuthService;
-import net.arcatanium.regalo.service.AuthService.LocalAccountLookupStatus;
 import net.arcatanium.regalo.service.LocalUserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
@@ -44,9 +44,6 @@ class LocalAuthTests {
 
     @Autowired
     private LocalUserService localUserService;
-
-    @Autowired
-    private AuthService authService;
 
     @Autowired
     private UserRepository userRepository;
@@ -82,11 +79,11 @@ class LocalAuthTests {
         String emailWithPref = "alex." + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
         String emailNoPref = "jordan." + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
 
-        assertEquals(LocalAccountLookupStatus.NOT_FOUND, authService.lookupAccount(emailWithPref));
+        assertTrue(localUserService.findByEmailOrUsername(emailWithPref).isEmpty());
 
-        UserEntity userWithPref = localUserService.registerUser(
+        User userWithPref = localUserService.registerUser(
                 "Alexander", "Smith", "Alex", emailWithPref, "ValidPass123!");
-        UserEntity userNoPref = localUserService.registerUser(
+        User userNoPref = localUserService.registerUser(
                 "Jordan", "Lee", "   ", emailNoPref, "ValidPass123!");
 
         try {
@@ -95,13 +92,13 @@ class LocalAuthTests {
             assertEquals("Alexander", userWithPref.getFirstName());
             assertEquals("Smith", userWithPref.getLastName());
             assertEquals("Alex", userWithPref.getPreferredName());
-            assertEquals("Alex", new RegaloUserPrincipal(userWithPref).getPreferredName());
-            assertEquals(LocalAccountLookupStatus.LOCAL_PASSWORD_ACCOUNT, authService.lookupAccount(emailWithPref));
+            assertEquals("Alex", RegaloUserPrincipal.resolvePreferredName(userWithPref));
+            assertTrue(localUserService.findByEmailOrUsername(emailWithPref).isPresent());
 
             // First name used when preferred name is blank
             assertEquals("Jordan", userNoPref.getPreferredName());
             assertEquals("Jordan", userNoPref.getDisplayName());
-            assertEquals("Jordan", new RegaloUserPrincipal(userNoPref).getPreferredName());
+            assertEquals("Jordan", RegaloUserPrincipal.resolvePreferredName(userNoPref));
 
             // Form login works by email
             mockMvc.perform(post("/login")
@@ -125,33 +122,56 @@ class LocalAuthTests {
             assertThrows(IllegalArgumentException.class,
                     () -> localUserService.registerUser("First", "Last", null, "short@example.com", "12345"));
         } finally {
-            userRepository.deleteById(userWithPref.getUserId());
-            userRepository.deleteById(userNoPref.getUserId());
+            userRepository.deleteById(UUID.fromString(userWithPref.getUserId()));
+            userRepository.deleteById(UUID.fromString(userNoPref.getUserId()));
         }
     }
 
     @Test
-    void oauthUserUsesFirstNameAndLinksToExistingAccountByEmail() {
+    void oauthUserRequiresVerifiedEmailLinksWhenVerifiedAndRejectsDisabledAccounts() {
         String oauthOnlyEmail = "oauth." + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
         String linkedEmail = "linked." + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        String unverifiedEmail = "unverified." + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
 
-        UserEntity oauthCreated = localUserService.findOrCreateOAuthUser(oauthOnlyEmail, "Gabrielle", "Ybanez");
-        UserEntity localCreated = localUserService.registerUser(
+        User oauthCreated = localUserService.findOrCreateOAuthUser(oauthOnlyEmail, true, "Gabrielle", "Ybanez");
+        User localCreated = localUserService.registerUser(
                 "Gabrielle", "Ybanez", "Gabby", linkedEmail, "ValidPass123!");
 
         try {
             // New OAuth sign-up uses First Name as Preferred Name
             assertEquals(oauthOnlyEmail, oauthCreated.getEmail());
             assertEquals("Gabrielle", oauthCreated.getPreferredName());
-            assertEquals(LocalAccountLookupStatus.OAUTH_ONLY_ACCOUNT, authService.lookupAccount(oauthOnlyEmail));
+            assertEquals("USER", oauthCreated.getRole());
 
-            // OAuth sign-in with an existing local user's email links to the same account and keeps Preferred Name
-            UserEntity linkedViaOAuth = localUserService.findOrCreateOAuthUser(linkedEmail, "Gabrielle", "Ybanez");
+            // Unverified OAuth email is rejected for both existing accounts and new sign-ups
+            OAuth2AuthenticationException linkRejected = assertThrows(
+                    OAuth2AuthenticationException.class,
+                    () -> localUserService.findOrCreateOAuthUser(linkedEmail, false, "Attacker", "Name"));
+            assertEquals("unverified_email", linkRejected.getError().getErrorCode());
+
+            OAuth2AuthenticationException newRejected = assertThrows(
+                    OAuth2AuthenticationException.class,
+                    () -> localUserService.findOrCreateOAuthUser(unverifiedEmail, false, "Unverified", "User"));
+            assertEquals("unverified_email", newRejected.getError().getErrorCode());
+            assertTrue(localUserService.findByEmailOrUsername(unverifiedEmail).isEmpty());
+
+            // Verified OAuth sign-in with an existing local user's email links to the same account and keeps Preferred Name
+            User linkedViaOAuth = localUserService.findOrCreateOAuthUser(linkedEmail, true, "Gabrielle", "Ybanez");
             assertEquals(localCreated.getUserId(), linkedViaOAuth.getUserId());
             assertEquals("Gabby", linkedViaOAuth.getPreferredName());
+
+            // Disabled account cannot sign in via OAuth
+            UserEntity disabledEntity = userRepository.findById(UUID.fromString(localCreated.getUserId())).orElseThrow();
+            disabledEntity.setEnabled(false);
+            userRepository.saveAndFlush(disabledEntity);
+
+            OAuth2AuthenticationException disabledRejected = assertThrows(
+                    OAuth2AuthenticationException.class,
+                    () -> localUserService.findOrCreateOAuthUser(linkedEmail, true, "Gabrielle", "Ybanez"));
+            assertEquals("account_disabled", disabledRejected.getError().getErrorCode());
         } finally {
-            userRepository.deleteById(oauthCreated.getUserId());
-            userRepository.deleteById(localCreated.getUserId());
+            userRepository.deleteById(UUID.fromString(oauthCreated.getUserId()));
+            userRepository.deleteById(UUID.fromString(localCreated.getUserId()));
         }
     }
 }

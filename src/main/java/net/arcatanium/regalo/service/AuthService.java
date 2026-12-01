@@ -14,9 +14,9 @@ import com.vaadin.flow.spring.security.AuthenticationContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import net.arcatanium.regalo.config.RegaloAuthProperties;
-import net.arcatanium.regalo.model.jpa.UserEntity;
 import net.arcatanium.regalo.security.PostLoginRedirectSupport;
 import net.arcatanium.regalo.security.RegaloAuthenticatedPrincipal;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -31,21 +31,13 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class AuthService {
 
-    private static final String UNCONFIGURED_PLACEHOLDER = "not-configured";
-
-    public enum LocalAccountLookupStatus {
-        NOT_FOUND,
-        LOCAL_PASSWORD_ACCOUNT,
-        OAUTH_ONLY_ACCOUNT
-    }
+    public static final String UNCONFIGURED_PLACEHOLDER = "not-configured";
 
     private final RegaloAuthProperties authProperties;
     private final ObjectProvider<ClientRegistrationRepository> clientRegistrationRepositoryProvider;
@@ -105,20 +97,13 @@ public class AuthService {
         if (repository == null) {
             return false;
         }
-        ClientRegistration registration = repository.findByRegistrationId(registrationId);
-        return registration != null
-                && StringUtils.hasText(registration.getClientId())
-                && !UNCONFIGURED_PLACEHOLDER.equals(registration.getClientId());
+        return isClientRegistrationConfigured(repository.findByRegistrationId(registrationId));
     }
 
-    public LocalAccountLookupStatus lookupAccount(String identifier) {
-        Optional<UserEntity> existing = localUserService.findByEmailOrUsername(identifier);
-        if (existing.isEmpty()) {
-            return LocalAccountLookupStatus.NOT_FOUND;
-        }
-        return StringUtils.hasText(existing.get().getPasswordHash())
-                ? LocalAccountLookupStatus.LOCAL_PASSWORD_ACCOUNT
-                : LocalAccountLookupStatus.OAUTH_ONLY_ACCOUNT;
+    public static boolean isClientRegistrationConfigured(ClientRegistration registration) {
+        return registration != null
+                && StringUtils.isNotBlank(registration.getClientId())
+                && !UNCONFIGURED_PLACEHOLDER.equals(registration.getClientId());
     }
 
     public boolean isAuthenticated() {
@@ -137,13 +122,13 @@ public class AuthService {
         }
         Object principal = authentication.getPrincipal();
         if (principal instanceof RegaloAuthenticatedPrincipal regaloPrincipal
-                && StringUtils.hasText(regaloPrincipal.getPreferredName())) {
+                && StringUtils.isNotBlank(regaloPrincipal.getPreferredName())) {
             return regaloPrincipal.getPreferredName();
         }
         if (principal instanceof OAuth2User oauth2User) {
             for (String attr : new String[]{"given_name", "first_name", "name", "email"}) {
                 Object value = oauth2User.getAttribute(attr);
-                if (value instanceof String str && StringUtils.hasText(str)) {
+                if (value instanceof String str && StringUtils.isNotBlank(str)) {
                     return str;
                 }
             }
@@ -171,7 +156,7 @@ public class AuthService {
         if (!isDevAuthEnabled()) {
             throw new IllegalStateException("Dev authentication is disabled");
         }
-        String displayName = StringUtils.hasText(username) ? username.trim() : "Dev User";
+        String displayName = StringUtils.isNotBlank(username) ? username.trim() : "Dev User";
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                 displayName,
                 null,

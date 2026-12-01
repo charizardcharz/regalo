@@ -7,11 +7,13 @@
 package net.arcatanium.regalo.config;
 
 import com.vaadin.flow.spring.security.VaadinSecurityConfigurer;
+import jakarta.servlet.http.HttpServletRequest;
 import net.arcatanium.regalo.security.ApiKeyAuthenticationFilter;
 import net.arcatanium.regalo.security.DisabledAuthFilter;
 import net.arcatanium.regalo.security.PostLoginRedirectSupport;
 import net.arcatanium.regalo.security.RegaloOAuth2UserService;
 import net.arcatanium.regalo.security.RegaloOidcUserService;
+import net.arcatanium.regalo.service.AuthService;
 import net.arcatanium.regalo.views.LoginView;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -24,10 +26,12 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
@@ -116,7 +120,7 @@ public class SecurityConfig {
 
         ClientRegistrationRepository clientRegistrationRepository =
                 clientRegistrationRepositoryProvider.getIfAvailable();
-        if (clientRegistrationRepository != null) {
+        if (hasAnyConfiguredOAuthProvider(clientRegistrationRepository)) {
             http.oauth2Login(oauth2 -> oauth2
                     .loginPage("/login")
                     .successHandler((request, response, authentication) -> {
@@ -129,7 +133,7 @@ public class SecurityConfig {
                             .oidcUserService(regaloOidcUserService))
                     .authorizationEndpoint(authz -> authz
                             .authorizationRequestResolver(
-                                    appleAwareAuthorizationRequestResolver(clientRegistrationRepository))));
+                                    configuredAppleAwareAuthorizationRequestResolver(clientRegistrationRepository))));
         }
 
         http.logout(logout -> logout
@@ -143,18 +147,67 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private OAuth2AuthorizationRequestResolver appleAwareAuthorizationRequestResolver(
+    private boolean hasAnyConfiguredOAuthProvider(ClientRegistrationRepository repository) {
+        if (repository == null) {
+            return false;
+        }
+        if (repository instanceof Iterable<?> iterable) {
+            for (Object item : iterable) {
+                if (item instanceof ClientRegistration registration
+                        && AuthService.isClientRegistrationConfigured(registration)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (String registrationId : new String[]{"google", "apple", "facebook"}) {
+            if (AuthService.isClientRegistrationConfigured(repository.findByRegistrationId(registrationId))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private OAuth2AuthorizationRequestResolver configuredAppleAwareAuthorizationRequestResolver(
             ClientRegistrationRepository clientRegistrationRepository) {
-        DefaultOAuth2AuthorizationRequestResolver resolver =
+        DefaultOAuth2AuthorizationRequestResolver delegate =
                 new DefaultOAuth2AuthorizationRequestResolver(
                         clientRegistrationRepository,
                         OAuth2AuthorizationRequestRedirectFilter.DEFAULT_AUTHORIZATION_REQUEST_BASE_URI);
 
-        resolver.setAuthorizationRequestCustomizer(builder -> {
+        delegate.setAuthorizationRequestCustomizer(builder -> {
             if ("apple".equals(builder.build().getAttribute(OAuth2ParameterNames.REGISTRATION_ID))) {
                 builder.additionalParameters(params -> params.put("response_mode", "form_post"));
             }
         });
-        return resolver;
+
+        return new OAuth2AuthorizationRequestResolver() {
+            @Override
+            public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
+                OAuth2AuthorizationRequest resolved = delegate.resolve(request);
+                return filterConfigured(resolved);
+            }
+
+            @Override
+            public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String clientRegistrationId) {
+                if (!AuthService.isClientRegistrationConfigured(
+                        clientRegistrationRepository.findByRegistrationId(clientRegistrationId))) {
+                    return null;
+                }
+                return filterConfigured(delegate.resolve(request, clientRegistrationId));
+            }
+
+            private OAuth2AuthorizationRequest filterConfigured(OAuth2AuthorizationRequest authRequest) {
+                if (authRequest == null) {
+                    return null;
+                }
+                String registrationId = authRequest.getAttribute(OAuth2ParameterNames.REGISTRATION_ID);
+                if (registrationId != null && !AuthService.isClientRegistrationConfigured(
+                        clientRegistrationRepository.findByRegistrationId(registrationId))) {
+                    return null;
+                }
+                return authRequest;
+            }
+        };
     }
 }

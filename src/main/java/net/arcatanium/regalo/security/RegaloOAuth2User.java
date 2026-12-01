@@ -6,11 +6,13 @@
 
 package net.arcatanium.regalo.security;
 
-import net.arcatanium.regalo.model.jpa.UserEntity;
+import net.arcatanium.regalo.model.User;
+import net.arcatanium.regalo.util.RegaloUtils;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -20,12 +22,14 @@ public class RegaloOAuth2User implements OAuth2User, RegaloAuthenticatedPrincipa
     private final UUID userId;
     private final String email;
     private final String preferredName;
+    private final List<GrantedAuthority> authorities;
 
-    public RegaloOAuth2User(OAuth2User delegate, UserEntity user) {
+    public RegaloOAuth2User(OAuth2User delegate, User user) {
         this.delegate = delegate;
-        this.userId = user.getUserId();
+        this.userId = RegaloUtils.isValidUUID(user.getUserId()) ? UUID.fromString(user.getUserId()) : null;
         this.email = user.getEmail();
         this.preferredName = RegaloUserPrincipal.resolvePreferredName(user);
+        this.authorities = RegaloUserPrincipal.resolveAuthorities(user.getRole());
     }
 
     @Override
@@ -50,7 +54,7 @@ public class RegaloOAuth2User implements OAuth2User, RegaloAuthenticatedPrincipa
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return delegate.getAuthorities();
+        return authorities;
     }
 
     @Override

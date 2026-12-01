@@ -9,10 +9,10 @@ package net.arcatanium.regalo.security;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.savedrequest.SavedRequest;
-import org.springframework.util.StringUtils;
 
 import java.net.URI;
 
@@ -75,17 +75,17 @@ public final class PostLoginRedirectSupport {
     }
 
     public static String sanitizeSavedUrl(String redirectUrl) {
-        if (!StringUtils.hasText(redirectUrl)) {
+        if (StringUtils.isBlank(redirectUrl)) {
             return null;
         }
         try {
             URI uri = URI.create(redirectUrl.trim());
             String path = uri.getRawPath();
-            if (!StringUtils.hasText(path)) {
+            if (StringUtils.isBlank(path)) {
                 return null;
             }
             String cleanedQuery = stripContinueParam(uri.getRawQuery());
-            String relative = StringUtils.hasText(cleanedQuery)
+            String relative = StringUtils.isNotBlank(cleanedQuery)
                     ? path + "?" + cleanedQuery
                     : path;
             return sanitizeRelativeTarget(relative);
@@ -95,7 +95,7 @@ public final class PostLoginRedirectSupport {
     }
 
     private static String stripContinueParam(String rawQuery) {
-        if (!StringUtils.hasText(rawQuery)) {
+        if (StringUtils.isBlank(rawQuery)) {
             return null;
         }
         StringBuilder sb = new StringBuilder();
@@ -112,7 +112,7 @@ public final class PostLoginRedirectSupport {
     }
 
     public static String sanitizeRelativeTarget(String target) {
-        if (!StringUtils.hasText(target)) {
+        if (StringUtils.isBlank(target)) {
             return null;
         }
         String trimmed = target.trim();

@@ -7,7 +7,6 @@
 package net.arcatanium.regalo.views;
 
 import com.vaadin.flow.component.Key;
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.dialog.Dialog;
@@ -40,8 +39,8 @@ import net.arcatanium.regalo.model.Wishlist;
 import net.arcatanium.regalo.model.WishlistItem;
 import net.arcatanium.regalo.service.WishlistService;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.OptimisticLockingFailureException;
-import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Optional;
@@ -117,7 +116,7 @@ public class WishlistView extends Div implements HasUrlParameter<String> {
     private Div buildHeadingBlock(int count) {
         Div block = new Div();
 
-        H1 title = new H1(StringUtils.hasText(wishlist.getName()) ? wishlist.getName() : "Untitled Wishlist");
+        H1 title = new H1(StringUtils.isNotBlank(wishlist.getName()) ? wishlist.getName() : "Untitled Wishlist");
         title.addClassName("regalo-section-title");
 
         Button renameToggleBtn = new Button("Rename", VaadinIcon.PENCIL.create());
@@ -143,7 +142,7 @@ public class WishlistView extends Div implements HasUrlParameter<String> {
         inlineRenameRow.setVisible(false);
 
         Button saveRenameBtn = new Button("Save", e -> {
-            if (!StringUtils.hasText(renameInput.getValue())) {
+            if (StringUtils.isBlank(renameInput.getValue())) {
                 renameInput.setInvalid(true);
                 renameInput.setErrorMessage("Name is required");
                 return;
@@ -193,8 +192,8 @@ public class WishlistView extends Div implements HasUrlParameter<String> {
         grid.addClassName("regalo-grid");
         grid.setAllRowsVisible(true);
 
-        // Star (Most Wanted, persisted in browser localStorage)
-        grid.addComponentColumn(item -> createStarButton(wishlist.getId() + ":" + item.getNumber()))
+        // Star (Most Wanted, persisted on the wishlist item)
+        grid.addComponentColumn(this::createStarButton)
                 .setHeader("Star")
                 .setWidth("76px")
                 .setFlexGrow(0);
@@ -205,13 +204,13 @@ public class WishlistView extends Div implements HasUrlParameter<String> {
                 .setFlexGrow(0);
 
         grid.addComponentColumn(item -> {
-            Span name = new Span(StringUtils.hasText(item.getName()) ? item.getName() : "—");
+            Span name = new Span(StringUtils.isNotBlank(item.getName()) ? item.getName() : "—");
             name.getStyle().set("font-weight", "600");
             return name;
         }).setHeader("Name").setAutoWidth(true).setFlexGrow(1);
 
         grid.addComponentColumn(item -> {
-            Span desc = new Span(StringUtils.hasText(item.getDescription()) ? item.getDescription() : "");
+            Span desc = new Span(StringUtils.isNotBlank(item.getDescription()) ? item.getDescription() : "");
             desc.getStyle().set("color", "var(--regalo-text-muted)");
             desc.getStyle().set("white-space", "normal");
             return desc;
@@ -219,14 +218,14 @@ public class WishlistView extends Div implements HasUrlParameter<String> {
 
         grid.addComponentColumn(item -> {
             String url = item.getUrl();
-            if (StringUtils.hasText(url) && (url.startsWith("http://") || url.startsWith("https://"))) {
+            if (StringUtils.isNotBlank(url) && (url.startsWith("http://") || url.startsWith("https://"))) {
                 Anchor link = new Anchor(url, url + " ↗");
                 link.setTarget("_blank");
                 link.getElement().setAttribute("rel", "noopener noreferrer");
                 link.addClassName("regalo-external-link");
                 return link;
             }
-            return new Span(StringUtils.hasText(url) ? url : "");
+            return new Span(StringUtils.isNotBlank(url) ? url : "");
         }).setHeader("Location").setFlexGrow(1);
 
         int itemCount = CollectionUtils.size(items);
@@ -271,42 +270,25 @@ public class WishlistView extends Div implements HasUrlParameter<String> {
         return panel;
     }
 
-    private Button createStarButton(String starKey) {
+    private Button createStarButton(WishlistItem item) {
         Button starBtn = new Button(VaadinIcon.STAR_O.create());
         starBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
         starBtn.addClassName("regalo-star-btn");
         starBtn.getElement().setAttribute("aria-label", "Toggle Most Wanted star");
         starBtn.getElement().setAttribute("title", "Mark as Most Wanted");
 
-        starBtn.addAttachListener(attachEvent -> {
-            UI ui = attachEvent.getUI();
-            if (ui != null) {
-                ui.getPage().executeJs("""
-                        try {
-                            var raw = localStorage.getItem('regalo.starredItems');
-                            var map = raw ? JSON.parse(raw) : {};
-                            return Boolean(map[$0]);
-                        } catch (e) { return false; }
-                        """, starKey).then(Boolean.class, starred -> applyStarVisual(starBtn, Boolean.TRUE.equals(starred)));
-            }
-        });
+        applyStarVisual(starBtn, Boolean.TRUE.equals(item.getStarred()));
 
-        starBtn.addClickListener(e -> {
-            UI ui = e.getSource().getUI().orElse(UI.getCurrent());
-            if (ui == null) {
-                return;
+        starBtn.addClickListener(e -> executeWithConflictHandling(() -> {
+            Optional<WishlistItem> toggled =
+                    wishlistService.toggleWishlistItemStar(wishlist.getId(), item.getNumber());
+            if (toggled.isPresent()) {
+                boolean starred = Boolean.TRUE.equals(toggled.get().getStarred());
+                item.setStarred(starred);
+                applyStarVisual(starBtn, starred);
+                wishlistService.getWishlistById(wishlist.getId()).ifPresent(fresh -> wishlist = fresh);
             }
-            ui.getPage().executeJs("""
-                    try {
-                        var raw = localStorage.getItem('regalo.starredItems');
-                        var map = raw ? JSON.parse(raw) : {};
-                        var next = !Boolean(map[$0]);
-                        if (next) { map[$0] = true; } else { delete map[$0]; }
-                        localStorage.setItem('regalo.starredItems', JSON.stringify(map));
-                        return next;
-                    } catch (e) { return false; }
-                    """, starKey).then(Boolean.class, starred -> applyStarVisual(starBtn, Boolean.TRUE.equals(starred)));
-        });
+        }));
 
         return starBtn;
     }
@@ -392,7 +374,7 @@ public class WishlistView extends Div implements HasUrlParameter<String> {
         cancelBtn.addClassName("regalo-outline-btn");
 
         Button saveBtn = new Button("Add Item", e -> {
-            if (!StringUtils.hasText(nameField.getValue())) {
+            if (StringUtils.isBlank(nameField.getValue())) {
                 nameField.setInvalid(true);
                 nameField.setErrorMessage("Item name is required");
                 return;
@@ -450,7 +432,7 @@ public class WishlistView extends Div implements HasUrlParameter<String> {
         cancelBtn.addClassName("regalo-outline-btn");
 
         Button saveBtn = new Button("Save Changes", e -> {
-            if (!StringUtils.hasText(nameField.getValue())) {
+            if (StringUtils.isBlank(nameField.getValue())) {
                 nameField.setInvalid(true);
                 nameField.setErrorMessage("Item name is required");
                 return;
@@ -483,7 +465,7 @@ public class WishlistView extends Div implements HasUrlParameter<String> {
         Paragraph body = new Paragraph();
         body.getStyle().set("margin", "0");
         body.add(new Span("Are you sure you want to remove "));
-        Span itemName = new Span(StringUtils.hasText(item.getName()) ? item.getName() : "this item");
+        Span itemName = new Span(StringUtils.isNotBlank(item.getName()) ? item.getName() : "this item");
         itemName.getStyle().set("font-weight", "700");
         body.add(itemName);
         body.add(new Span(" from your wishlist?"));
@@ -512,7 +494,7 @@ public class WishlistView extends Div implements HasUrlParameter<String> {
         Paragraph body = new Paragraph();
         body.getStyle().set("margin", "0");
         body.add(new Span("Are you sure you want to delete "));
-        Span nameStrong = new Span(StringUtils.hasText(wishlist.getName()) ? wishlist.getName() : "this wishlist");
+        Span nameStrong = new Span(StringUtils.isNotBlank(wishlist.getName()) ? wishlist.getName() : "this wishlist");
         nameStrong.getStyle().set("font-weight", "700");
         body.add(nameStrong);
         body.add(new Span("? All saved wishes in it will be removed. This action cannot be undone."));
@@ -525,9 +507,9 @@ public class WishlistView extends Div implements HasUrlParameter<String> {
             wishlistService.deleteWishlistById(wishlist.getId());
             dialog.close();
             MainLayout mainLayout = findAncestor(MainLayout.class);
-        if (mainLayout != null) {
-            mainLayout.refreshNavSummary();
-        }
+            if (mainLayout != null) {
+                mainLayout.refreshNavSummary();
+            }
             getUI().ifPresent(ui -> ui.navigate(WishlistDirectoryView.class));
         });
         confirmBtn.addClassName("regalo-danger-btn");

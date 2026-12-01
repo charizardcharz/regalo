@@ -23,7 +23,7 @@ import net.arcatanium.regalo.service.AuthService;
 import net.arcatanium.regalo.service.WishlistService;
 import net.arcatanium.regalo.ui.RegaloBrandComponent;
 import net.arcatanium.regalo.ui.ThemeToggleSupport;
-import org.springframework.util.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
 
@@ -109,7 +109,7 @@ public class MainLayout extends AppLayout implements AfterNavigationObserver {
         footer.addClassName("regalo-sidebar-footer");
 
         String currentUser = authService.getCurrentUserName();
-        if (StringUtils.hasText(currentUser)) {
+        if (StringUtils.isNotBlank(currentUser)) {
             Span avatar = new Span(currentUser.substring(0, 1).toUpperCase());
             avatar.addClassName("regalo-user-avatar");
 

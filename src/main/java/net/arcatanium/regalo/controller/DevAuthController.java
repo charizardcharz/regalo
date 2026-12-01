@@ -9,6 +9,7 @@ package net.arcatanium.regalo.controller;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import net.arcatanium.regalo.security.PostLoginRedirectSupport;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -17,7 +18,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Controller;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -37,7 +37,7 @@ public class DevAuthController {
             HttpServletResponse response) {
 
         String target = PostLoginRedirectSupport.resolveAndConsumeTarget(request, response);
-        String displayName = StringUtils.hasText(username) ? username.trim() : "Dev User";
+        String displayName = StringUtils.isNotBlank(username) ? username.trim() : "Dev User";
 
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(
