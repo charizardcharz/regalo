@@ -128,7 +128,11 @@ Don't forget to give the project a star! Thanks again!
 <!-- LICENSE -->
 ## License
 
-GNU Affero General Public License v3.0
+This project is licensed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)** — see the [LICENSE](LICENSE) file for details.
+
+### License History
+- **Current versions (from commit `84ab37bb215d2878852243207986d0a874886624` onward):** Licensed under `AGPL-3.0-or-later`. Any modified version hosted over a network must make its full source code available to users.
+- **Prior versions (before `4033a5527c2a0d588aa3d526d24b2d9e6212704f`):** Previously released versions remain available under the **Mozilla Public License 2.0 (MPL-2.0)** in the Git history.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
