@@ -166,17 +166,26 @@ public class WishlistService {
 
             WishlistItemEntity target = existingBySeq.get(seq);
             if (target != null) {
+                boolean starredChanged = incoming.getStarred() != null
+                        && !Objects.equals(Boolean.TRUE.equals(target.getStarred()), Boolean.TRUE.equals(incoming.getStarred()));
                 if (!Objects.equals(target.getName(), incoming.getName())
                         || !Objects.equals(target.getDescription(), incoming.getDescription())
-                        || !Objects.equals(target.getUrl(), incoming.getUrl())) {
+                        || !Objects.equals(target.getUrl(), incoming.getUrl())
+                        || starredChanged) {
                     target.setName(incoming.getName());
                     target.setDescription(incoming.getDescription());
                     target.setUrl(incoming.getUrl());
+                    if (incoming.getStarred() != null) {
+                        target.setStarred(incoming.getStarred());
+                    }
                     changed = true;
                 }
             } else {
                 WishlistItemEntity newItem = wishlistItemMapper.modelToEntity(incoming, existing);
                 newItem.setSequenceNumber(seq);
+                if (newItem.getStarred() == null) {
+                    newItem.setStarred(false);
+                }
                 existingList.add(newItem);
                 existingBySeq.put(seq, newItem);
                 changed = true;
@@ -205,11 +214,44 @@ public class WishlistService {
 
     @Transactional
     public WishlistEntity createNewWishlist() {
-        log.debug("Creating new empty wishlist");
+        return createNewWishlist("New Wishlist");
+    }
+
+    @Transactional
+    public WishlistEntity createNewWishlist(String name) {
+        String normalizedName = StringUtils.isNotBlank(name) ? name.trim() : "New Wishlist";
+        log.debug("Creating new wishlist with name {}", normalizedName);
         WishlistEntity wishlistEntity = WishlistEntity.builder()
-                .name("New Wishlist")
+                .name(normalizedName)
                 .build();
         return wishlistRepository.saveAndFlush(wishlistEntity);
+    }
+
+    @Transactional
+    public boolean renameWishlist(String wishlistId, String name) {
+        return renameWishlist(wishlistId, name, null);
+    }
+
+    @Transactional
+    public boolean renameWishlist(String wishlistId, String name, Integer expectedVersion) {
+        if (StringUtils.isBlank(name) || !RegaloUtils.isValidUUID(wishlistId)) {
+            return false;
+        }
+
+        UUID uuid = UUID.fromString(wishlistId);
+        Optional<WishlistEntity> wishlistEntityOptional = wishlistRepository.findByWishlistId(uuid);
+        if (wishlistEntityOptional.isEmpty()) {
+            return false;
+        }
+
+        WishlistEntity wishlistEntity = wishlistEntityOptional.get();
+        if (expectedVersion != null && !Objects.equals(wishlistEntity.getVersion(), expectedVersion)) {
+            throw new ObjectOptimisticLockingFailureException(WishlistEntity.class, uuid);
+        }
+
+        wishlistEntity.setName(name.trim());
+        wishlistRepository.saveAndFlush(wishlistEntity);
+        return true;
     }
 
     @Transactional
@@ -239,6 +281,7 @@ public class WishlistService {
                 .name(item != null ? item.getName() : null)
                 .description(item != null ? item.getDescription() : null)
                 .url(item != null ? item.getUrl() : null)
+                .starred(item != null && Boolean.TRUE.equals(item.getStarred()))
                 .build();
 
         if (wishlistEntity.getWishlistItemEntityList() == null) {
@@ -275,6 +318,36 @@ public class WishlistService {
         itemEntity.setName(updatedItem.getName());
         itemEntity.setDescription(updatedItem.getDescription());
         itemEntity.setUrl(updatedItem.getUrl());
+        if (updatedItem.getStarred() != null) {
+            itemEntity.setStarred(updatedItem.getStarred());
+        }
+
+        entityManager.lock(wishlistEntity, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+        wishlistItemRepository.saveAndFlush(itemEntity);
+
+        return Optional.of(wishlistItemMapper.entityToModel(itemEntity));
+    }
+
+    @Transactional
+    public Optional<WishlistItem> toggleWishlistItemStar(String wishlistId, Integer sequenceNumber) {
+        if (sequenceNumber == null || !RegaloUtils.isValidUUID(wishlistId)) {
+            return Optional.empty();
+        }
+
+        UUID uuid = UUID.fromString(wishlistId);
+        Optional<WishlistEntity> wishlistEntityOptional = wishlistRepository.findByWishlistId(uuid);
+        if (wishlistEntityOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        WishlistEntity wishlistEntity = wishlistEntityOptional.get();
+        Optional<WishlistItemEntity> itemOpt = wishlistItemRepository.findById(new WishlistItemKey(sequenceNumber, wishlistEntity));
+        if (itemOpt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        WishlistItemEntity itemEntity = itemOpt.get();
+        itemEntity.setStarred(!Boolean.TRUE.equals(itemEntity.getStarred()));
 
         entityManager.lock(wishlistEntity, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
         wishlistItemRepository.saveAndFlush(itemEntity);

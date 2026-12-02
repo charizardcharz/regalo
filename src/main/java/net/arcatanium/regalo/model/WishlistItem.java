@@ -42,4 +42,6 @@ public class WishlistItem {
 
     @Size(max=2048)
     private String url;
+
+    private Boolean starred;
 }
