@@ -1,7 +1,16 @@
 /*
- * This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 package net.arcatanium.regalo.service;
@@ -187,6 +196,84 @@ class WishlistServiceTest {
             assertEquals("C", remainingItems.get(0).getName());
             assertEquals(2, remainingItems.get(1).getNumber());
             assertEquals("B", remainingItems.get(1).getName());
+        } finally {
+            wishlistService.deleteWishlistById(wishlistId);
+        }
+    }
+
+    @Test
+    void testCreateNamedWishlistAndRenameWithOptimisticLocking() {
+        WishlistEntity entity = wishlistService.createNewWishlist("  Birthday Ideas  ");
+        String wishlistId = entity.getWishlistId().toString();
+
+        try {
+            Wishlist created = wishlistService.getWishlistById(wishlistId).orElseThrow();
+            assertEquals("Birthday Ideas", created.getName());
+            Integer initialVersion = created.getVersion();
+
+            assertTrue(wishlistService.renameWishlist(wishlistId, "  Updated Birthday  ", initialVersion));
+            Wishlist renamed = wishlistService.getWishlistById(wishlistId).orElseThrow();
+            assertEquals("Updated Birthday", renamed.getName());
+            assertEquals(initialVersion + 1, renamed.getVersion());
+
+            // Stale version should fail with optimistic locking conflict
+            assertThrows(ObjectOptimisticLockingFailureException.class,
+                    () -> wishlistService.renameWishlist(wishlistId, "Stale Rename", initialVersion));
+
+            // Blank name returns false without changing anything
+            assertFalse(wishlistService.renameWishlist(wishlistId, "   ", renamed.getVersion()));
+        } finally {
+            wishlistService.deleteWishlistById(wishlistId);
+        }
+    }
+
+    @Test
+    void testStarredItemPersistsAcrossMoveUpdateAndDelete() {
+        WishlistEntity entity = wishlistService.createNewWishlist("Star Test");
+        String wishlistId = entity.getWishlistId().toString();
+
+        try {
+            wishlistService.addWishlistItem(wishlistId, WishlistItem.builder().name("A").build());
+            wishlistService.addWishlistItem(wishlistId, WishlistItem.builder().name("B").build());
+            wishlistService.addWishlistItem(wishlistId, WishlistItem.builder().name("C").build());
+
+            Integer versionBeforeStar = wishlistService.getWishlistById(wishlistId).orElseThrow().getVersion();
+
+            // Star item 3 (C)
+            WishlistItem starred = wishlistService.toggleWishlistItemStar(wishlistId, 3).orElseThrow();
+            assertTrue(Boolean.TRUE.equals(starred.getStarred()));
+            assertEquals(versionBeforeStar + 1,
+                    wishlistService.getWishlistById(wishlistId).orElseThrow().getVersion());
+
+            // Move C up to position 2 -> star follows C to position 2
+            assertTrue(wishlistService.moveWishlistItem(wishlistId, 3, MoveDirection.UP));
+            List<WishlistItem> afterMove = wishlistService.getWishlistById(wishlistId).orElseThrow().getWishlistItems();
+            assertEquals(List.of("A", "C", "B"), afterMove.stream().map(WishlistItem::getName).toList());
+            assertFalse(Boolean.TRUE.equals(afterMove.get(0).getStarred()));
+            assertTrue(Boolean.TRUE.equals(afterMove.get(1).getStarred()));
+            assertFalse(Boolean.TRUE.equals(afterMove.get(2).getStarred()));
+
+            // Updating item C without specifying starred preserves the star
+            wishlistService.updateWishlistItem(wishlistId, 2, WishlistItem.builder()
+                    .name("C Updated")
+                    .description("Still starred")
+                    .build());
+            WishlistItem updatedC = wishlistService.getWishlistById(wishlistId).orElseThrow().getWishlistItems().get(1);
+            assertEquals("C Updated", updatedC.getName());
+            assertTrue(Boolean.TRUE.equals(updatedC.getStarred()));
+
+            // Deleting item 1 (A) shifts C to position 1 while keeping its star
+            assertTrue(wishlistService.deleteWishlistItemByKey(wishlistId, 1));
+            List<WishlistItem> afterDelete = wishlistService.getWishlistById(wishlistId).orElseThrow().getWishlistItems();
+            assertEquals(2, afterDelete.size());
+            assertEquals("C Updated", afterDelete.get(0).getName());
+            assertTrue(Boolean.TRUE.equals(afterDelete.get(0).getStarred()));
+            assertEquals("B", afterDelete.get(1).getName());
+            assertFalse(Boolean.TRUE.equals(afterDelete.get(1).getStarred()));
+
+            // Toggling star off persists false
+            WishlistItem unstarred = wishlistService.toggleWishlistItemStar(wishlistId, 1).orElseThrow();
+            assertFalse(Boolean.TRUE.equals(unstarred.getStarred()));
         } finally {
             wishlistService.deleteWishlistById(wishlistId);
         }
